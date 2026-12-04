@@ -10,7 +10,7 @@ import { createRng, createValueNoise } from './seeded-random.js';
 import { TIER_BANDS } from './sector-generator.js';
 import { rangeFor, DRIVE_MODES } from './route-planner.js';
 import { discoveryById, RARITY } from './discovery-table.js';
-import { scanRanges } from './scanner.js';
+import { scanRanges, ECHO_SPREAD } from './scanner.js';
 
 export const VIEW_W = 1280;
 export const VIEW_H = 800;
@@ -636,6 +636,69 @@ function drawRoute(ctx, expedition, camera, tag) {
   ctx.restore();
 }
 
+/**
+ * Echoes: each is a wedge of the chart, out from the world that heard it, where an unread find
+ * lies. Sonar ripples run outward through the wedge; a strong echo (a wonder) is drawn bolder.
+ */
+function drawEchoes(ctx, expedition, camera, time) {
+  for (const e of expedition.echoes) {
+    const o = worldToScreen(camera, e.x, e.y);
+    const r0 = e.dist * 0.8 * camera.zoom;
+    const r1 = e.dist * 1.2 * camera.zoom;
+    const a0 = e.angle - ECHO_SPREAD;
+    const a1 = e.angle + ECHO_SPREAD;
+    const ink = e.strong ? 1 : 0.65;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(o.x, o.y, r1, a0, a1);
+    ctx.arc(o.x, o.y, r0, a1, a0, true);
+    ctx.closePath();
+    ctx.fillStyle = hexAlpha(INK.scan, (0.13 + 0.04 * Math.sin(time * 2)) * ink);
+    ctx.fill();
+    ctx.setLineDash([6, 4]);
+    ctx.strokeStyle = hexAlpha(INK.scan, 0.85 * ink);
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 3; i++) {
+      const k = (time * 0.4 + i / 3) % 1;
+      ctx.strokeStyle = hexAlpha(INK.scan, 0.75 * (1 - k) * ink);
+      ctx.beginPath();
+      ctx.arc(o.x, o.y, r0 + (r1 - r0) * k, a0 + 0.02, a1 - 0.02);
+      ctx.stroke();
+    }
+    const dx = Math.cos(e.angle);
+    const dy = Math.sin(e.angle);
+    ctx.lineWidth = 1.3;
+    ctx.strokeStyle = hexAlpha(INK.scan, 0.5 * ink);
+    ctx.setLineDash([2, 6]);
+    ctx.beginPath();
+    ctx.moveTo(o.x + dx * 14, o.y + dy * 14);
+    ctx.lineTo(o.x + dx * r0, o.y + dy * r0);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const text = `${e.strong ? 'STRONG ECHO · A WONDER' : 'FAINT ECHO'}  ~${Math.round(e.dist / 10) * 10}`;
+    ctx.font = font(11, { bold: true });
+    const w = ctx.measureText(text).width + 10;
+    for (const r of [(r0 + r1) / 2, r0, r1]) {
+      const x = o.x + dx * r;
+      const y = o.y + dy * r;
+      if (x - w / 2 < 316 || x + w / 2 > 966 || y < 82 || y > 740) continue;
+      if (overlapsBlock(x - w / 2, y - 8, x + w / 2, y + 8)) continue;
+      labelBlocks.push({ x0: x - w / 2, y0: y - 8, x1: x + w / 2, y1: y + 8 });
+      ctx.fillStyle = 'rgba(6,20,24,0.8)';
+      ctx.fillRect(x - w / 2, y - 8, w, 16);
+      ctx.fillStyle = hexAlpha(INK.scan, 0.6 + 0.4 * ink);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, x, y);
+      break;
+    }
+    ctx.restore();
+  }
+}
+
 function drawPulses(ctx, expedition, camera) {
   for (const pulse of expedition.pulses) {
     const p = worldToScreen(camera, pulse.x, pulse.y);
@@ -696,6 +759,7 @@ export function drawFlightChart(ctx, expedition, camera, time, { markers = false
   drawHazards(ctx, camera, sector, time);
   drawOrbits(ctx, camera, sector);
   drawRangeRings(ctx, expedition, camera);
+  drawEchoes(ctx, expedition, camera, time);
   drawPulses(ctx, expedition, camera);
   drawVeilLabel(ctx, camera, sector, expedition.veilOpen);
   drawBodies(ctx, expedition, camera, time, true);
@@ -908,6 +972,21 @@ export function drawSectorPlate(ctx, expedition, rect, time, { detail = false, r
         color: found ? RARITY[d.rarity].color : stellar ? (b.scanned ? INK.cream : 'rgba(243,231,200,0.45)') : INK.gold,
         rank: found ? 10 + RARITY[d.rarity].rank : b.kind === 'station' ? 5 : b.scanned ? 2 : 1,
       });
+    }
+  }
+  // Echoes still unanswered, as wedges on the plate (the minimap and chart overlay, not the results).
+  if (!expedition.ending) {
+    for (const e of expedition.echoes) {
+      const o = P(e.x, e.y);
+      ctx.beginPath();
+      ctx.arc(o.x, o.y, e.dist * 1.2 * s, e.angle - ECHO_SPREAD, e.angle + ECHO_SPREAD);
+      ctx.arc(o.x, o.y, e.dist * 0.8 * s, e.angle + ECHO_SPREAD, e.angle - ECHO_SPREAD, true);
+      ctx.closePath();
+      ctx.fillStyle = hexAlpha(INK.scan, e.strong ? 0.3 : 0.16);
+      ctx.fill();
+      ctx.strokeStyle = hexAlpha(INK.scan, e.strong ? 0.9 : 0.55);
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
     }
   }
   // Names go on after every mark, the finds first, each beside its mark where it covers no other.

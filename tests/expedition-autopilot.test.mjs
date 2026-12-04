@@ -2,7 +2,8 @@
 // Checks the sector, the fuel and day accounting, discoveries and their effects, and that
 // every run reaches a scored ending. Run: node tests/expedition-autopilot.test.mjs
 import assert from 'node:assert/strict';
-import { createExpedition, selectTarget, engage, stepExpedition, applyDiscovery, wondersFound } from '../game/expedition.js';
+import { createExpedition, selectTarget, engage, scan, stepExpedition, applyDiscovery, wondersFound } from '../game/expedition.js';
+import { listenForEcho, ECHO_SPREAD } from '../game/scanner.js';
 import { createCaptain, runCaptain } from '../game/autopilot-captain.js';
 import { DISCOVERIES, discoveryById } from '../game/discovery-table.js';
 import { planRoute, DRIVE_MODES, rangeFor, homeLegAfter } from '../game/route-planner.js';
@@ -97,6 +98,44 @@ for (const seed of [1, 2, 3, 7, 42, 'reach']) {
   check(e.callout.discovery.id === 'skimming-lane' && e.calloutQueue.length === 1, 'a second find waits behind the first');
   for (let t = 0; t < 2.6; t += 1 / 30) stepExpedition(e, 1 / 30, { thrust: false, retro: false, left: false, right: false });
   check(e.callout?.discovery.id === 'glass-rain' && e.calloutQueue.length === 0, 'then takes the stage');
+}
+
+// 3d. A plain world read for the first time hears an echo: a wedge that holds the nearest unread
+// find, said to be strong only for a wonder; reading that world answers the echo.
+{
+  const e = createExpedition(11);
+  const plain = e.sector.bodies.find((b) => !b.discoveryId && b.kind !== 'station' && b.kind !== 'star' && !b.home);
+  const echo = listenForEcho(e, plain);
+  check(echo, 'a plain world hears an echo');
+  const host = e.sector.bodies.find((b) => b.id === echo.hostId);
+  const truth = Math.atan2(host.y - plain.y, host.x - plain.x);
+  const off = Math.abs(Math.atan2(Math.sin(truth - echo.angle), Math.cos(truth - echo.angle)));
+  const d = Math.hypot(host.x - plain.x, host.y - plain.y);
+  check(off < ECHO_SPREAD && d > echo.dist * 0.8 && d < echo.dist * 1.2, 'the find lies inside the echo wedge');
+  check(echo.strong === ['rare', 'legendary'].includes(discoveryById(host.discoveryId).rarity), 'strong only for a wonder');
+  const closer = e.sector.bodies.filter((b) => b.discoveryId && b !== plain && Math.hypot(b.x - plain.x, b.y - plain.y) < d - 1e-6);
+  check(closer.length === 0, 'it points at the nearest unread find');
+  e.echoes.push(echo);
+  check(listenForEcho(e, plain)?.hostId !== echo.hostId, 'a second echo never points at the same find');
+  // Fly a pulse over the plain world: the echo is logged, and reading the host clears it.
+  const f = createExpedition(11);
+  const p2 = f.sector.bodies.find((b) => b.id === plain.id);
+  f.ship.x = p2.x;
+  f.ship.y = p2.y + 40;
+  f.ship.vx = 0;
+  f.ship.vy = 0;
+  f.docked = null;
+  scan(f);
+  for (let t = 0; t < 1.5; t += 1 / 30) stepExpedition(f, 1 / 30, { thrust: false, retro: false, left: false, right: false });
+  check(f.echoes.length === 1, `one echo per pulse (got ${f.echoes.length})`);
+  check(f.log.entries.some((l) => l.text.startsWith('Echo at')), 'the echo is written in the log');
+  const h2 = f.sector.bodies.find((b) => b.id === f.echoes[0].hostId);
+  f.ship.x = h2.x;
+  f.ship.y = h2.y + 40;
+  for (let t = 0; t < 1.5; t += 1 / 30) stepExpedition(f, 1 / 30, { thrust: false, retro: false, left: false, right: false });
+  scan(f);
+  for (let t = 0; t < 1.5; t += 1 / 30) stepExpedition(f, 1 / 30, { thrust: false, retro: false, left: false, right: false });
+  check(!f.echoes.some((x) => x.hostId === h2.id), 'reading the world the echo points at answers it');
 }
 
 // 3c. The planner prices the leg home from the end of a course against the tank left there.

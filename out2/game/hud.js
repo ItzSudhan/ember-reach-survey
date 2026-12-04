@@ -303,6 +303,14 @@ export function drawReadout(ctx, expedition, x, y, w, h) {
       ctx.fillStyle = INK.creamDim;
       ctx.font = font(12, { italic: true });
       ctx.fillText('Nothing hidden here  ·  +8₡ survey data', x + 14, cy + 6);
+      if (r.echo) {
+        ctx.fillStyle = INK.scan;
+        ctx.font = font(13, { bold: true });
+        ctx.fillText(`◎ ${r.echo.strong ? 'STRONG ECHO' : 'FAINT ECHO'}`, x + 14, cy + 28);
+        ctx.font = font(12, { bold: true });
+        ctx.fillStyle = INK.creamDim;
+        ctx.fillText(`${r.echo.strong ? 'A wonder' : 'A find'} ~${Math.round(r.echo.dist / 10) * 10} to the ${r.echo.bearing}`, x + 14, cy + 46);
+      }
     }
   }
   ctx.font = font(11, { bold: true, mono: true });

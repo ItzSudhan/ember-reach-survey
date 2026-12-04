@@ -121,8 +121,10 @@ function handleInput() {
         const d = Math.hypot(b.x - w.x, b.y - w.y) / w.unitsPerPixel;
         if (d < 14 && (!best || d < best.d)) best = { b, d };
       }
-      if (best) {
-        selectTarget(exp, { body: best.b });
+      // Off any mark, the click plots to that point of the sector (into an echo's wedge, say).
+      const inside = w.x >= 0 && w.y >= 0 && w.x <= exp.sector.width && w.y <= exp.sector.height;
+      if (best || inside) {
+        selectTarget(exp, best ? { body: best.b } : { x: w.x, y: w.y });
         game.overlay = null;
       }
     }

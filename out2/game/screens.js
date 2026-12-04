@@ -13,7 +13,7 @@ import { drawBody } from './planet-painter.js';
 export const HOW_TO_PLAY = [
   ['PLOT', 'Click any world, station or point of the chart, a chevron at its edge, or a star on the sector chart (M). The planner prices the trip before you commit: fuel, days, hull lost to hazards, and whether you could still get home.'],
   ['BURN OR DRIFT', 'BURN is fast and thirsty, DRIFT slow and frugal. F switches, SPACE engages. The two rings round the LARK show how far the tank reaches in each.'],
-  ['SCAN', 'E sends a pulse. The wave charts what it touches; worlds inside the inner ring give up their hidden trait and their discovery.'],
+  ['SCAN', 'E sends a pulse. The wave charts what it touches; worlds inside the inner ring give up their hidden trait and their discovery. A plain world may hear an ECHO: a teal wedge where an unread find lies.'],
   ['DISCOVER', 'Finds change the next move: comet ice and gas skims refill the tank and widen the range ring, buoys and arks chart hidden worlds, the Veil Lens opens the nebula wall.'],
   ['LAND', 'A ▼ SURFACE SIGNAL means the find is on the ground: orbit, press L, drive the rover onto the beacons, return to the pad and lift off.'],
   ['SURVIVE', 'Dock at stations and press R to refuel and repair for credits. Ion storms, debris, star heat and the Veil eat hull. Fly by hand with W A S D.'],
@@ -190,7 +190,7 @@ export function drawChartOverlay(ctx, expedition, time) {
   ctx.restore();
   drawPanel(ctx, 20, 66, 1240, 700, null);
   drawSectorPlate(ctx, expedition, CHART_PLATE, time, { detail: true });
-  drawControlsStrip(ctx, 'CLICK a star or station to plot a course  ·  M or ESC return  ·  orange line: route flown  ·  dashed ring: range at the current drive');
+  drawControlsStrip(ctx, 'CLICK a star, station or point to plot a course  ·  M or ESC return  ·  orange: route flown  ·  dashed ring: range  ·  teal wedge: echo');
 }
 
 /** Where the sector chart (M) draws its plate: main.js turns clicks on it into courses. */

@@ -6,7 +6,7 @@ import { advanceOrbits } from './orbital-drift.js';
 import { createShip, applyManualThrust, integrateDrift, recordTrail, shipSpeed } from './thrust-model.js';
 import { createLedger, spendFuel, addFuel, raiseTank, damageHull, repairHull, passDays, earnCredits, spendCredits, fuelPercent } from './fuel-ledger.js';
 import { planBothModes, engageCourse, stepCourse, SECONDS_PER_DAY, DRIVE_MODES, STORM_DPS, VEIL_DPS, planRoute, rangeFor } from './route-planner.js';
-import { firePulse, stepPulses, readBody, scanRanges, SCAN_DAYS } from './scanner.js';
+import { firePulse, stepPulses, readBody, scanRanges, listenForEcho, SCAN_DAYS } from './scanner.js';
 import { createLog, writeLog } from './captains-log.js';
 import { discoveryById, isWonder, RARITY, DISCOVERY_COUNT, CONTRACT_WONDERS } from './discovery-table.js';
 import { generateSurface } from './planet-surface.js';
@@ -37,6 +37,7 @@ export function createExpedition(seed) {
     veilOpen: false,
     found: [],
     readout: null,
+    echoes: [],
     callout: null,
     calloutQueue: [],
     docked: home,
@@ -263,14 +264,26 @@ function revealNearest(expedition, x, y, count) {
   return revealed.length;
 }
 
-function deepScan(expedition, body) {
+function deepScan(expedition, body, pulse = null) {
   body.charted = true;
   const discovery = body.discoveryId ? discoveryById(body.discoveryId) : null;
   const firstTime = !body.scanned;
   const knownBefore = Boolean(discovery && expedition.found.some((f) => f.id === discovery.id));
   body.scanned = true;
+  // An echo is answered once the world it points at has been read.
+  expedition.echoes = expedition.echoes.filter((e) => e.hostId !== body.id);
+  let echo = null;
   if (firstTime && body.kind !== 'station') {
     earnCredits(expedition.ledger, 8, `Scan of ${body.name}`);
+    // A plain world still listens: one echo per pulse, toward the nearest unread find.
+    if (!discovery && pulse && !pulse.echoed) echo = listenForEcho(expedition, body, pulse);
+    if (echo) {
+      pulse.echoed = true;
+      expedition.echoes.push(echo);
+      if (expedition.echoes.length > MAX_ECHOES) expedition.echoes.shift();
+      const strength = echo.strong ? 'a strong signal (a wonder)' : 'a faint signal';
+      writeLog(expedition.log, expedition.ledger.day, `Echo at ${body.name}: ${strength} ~${Math.round(echo.dist / 10) * 10} out to the ${echo.bearing}.`, 'info');
+    }
   }
   if (discovery && discovery.where === 'orbit' && !expedition.found.some((f) => f.id === discovery.id)) {
     applyDiscovery(expedition, body, discovery, body.x, body.y);
@@ -283,9 +296,11 @@ function deepScan(expedition, body) {
   const shown = discovery && (discovery.where === 'orbit' || expedition.found.some((f) => f.id === discovery.id)) ? discovery : null;
   const findOnPanel = expedition.readout?.discovery && expedition.readout.t < 3;
   if ((firstTime || (discovery && !knownBefore)) && (shown || discovery || !findOnPanel)) {
-    expedition.readout = { ...readBody(body, shown), bodyId: body.id, t: 0, signal: Boolean(discovery && !shown) };
+    expedition.readout = { ...readBody(body, shown), bodyId: body.id, t: 0, signal: Boolean(discovery && !shown), echo };
   }
 }
+
+const MAX_ECHOES = 5;
 
 // ---- the step -----------------------------------------------------------------------------
 
@@ -343,7 +358,7 @@ function stepFlight(expedition, dt, controls) {
   stepPulses(expedition, dt, (body, depth, pulse) => {
     if (depth === 'deep') {
       if (body.kind !== 'station') pulse.found += 1;
-      deepScan(expedition, body);
+      deepScan(expedition, body, pulse);
     } else if (!body.charted) {
       body.charted = true;
       pulse.charted += 1;
