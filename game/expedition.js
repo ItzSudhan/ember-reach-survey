@@ -1,6 +1,7 @@
 // The expedition: one survey run of the LARK from Beacon Hollow and back. It owns the rules
-// that tie the other systems together: time passing, courses flown, hazards, scans, the
-// discoveries and what they change, docking, landing, the contract and the ending.
+// that tie the other systems together: time passing, courses flown, station-keeping, hazards,
+// scans and their echoes, the discoveries and what they change, docking (refits and rumours),
+// landing, the contract and the ending.
 import { generateSector, bodyById, tierOfX } from './sector-generator.js';
 import { advanceOrbits } from './orbital-drift.js';
 import { createShip, applyManualThrust, integrateDrift, recordTrail, shipSpeed } from './thrust-model.js';
