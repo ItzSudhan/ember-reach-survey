@@ -308,10 +308,22 @@ function siteGlyph(ctx, site, time) {
   }
 }
 
-function drawSites(ctx, surface, rover, time) {
+/** `now` is the expedition's clock, against which a site's moment of collection is measured. */
+function drawSites(ctx, surface, rover, time, now) {
   for (const site of surface.sites) {
     ctx.save();
     const color = site.kind === 'discovery' ? INK.scan : INK.gold;
+    const since = site.done && site.doneAt !== undefined ? now - site.doneAt : Infinity;
+    if (since < 1.6) {
+      // The moment it is taken: a ring of the find's colour (gold for a cache) runs out and fades.
+      const ring = site.kind === 'discovery' ? RARITY[discoveryById(site.discoveryId).rarity].color : INK.gold;
+      const k = since / 1.6;
+      ctx.strokeStyle = hexAlpha(ring, 1 - k);
+      ctx.lineWidth = 3 * (1 - k) + 1;
+      ctx.beginPath();
+      ctx.arc(site.x, site.y, 24 + (1 - (1 - k) ** 3) * 90, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     if (!site.done) {
       const p = (time % 1.6) / 1.6;
       ctx.strokeStyle = color;
@@ -327,7 +339,16 @@ function drawSites(ctx, surface, rover, time) {
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    siteGlyph(ctx, site, time);
+    // A find rises out of the ground over half a second.
+    const rise = Math.min(1, since / 0.5);
+    if (rise < 1) {
+      ctx.save();
+      ctx.translate(site.x, site.y + 8);
+      ctx.scale(1, 0.2 + 0.8 * (1 - (1 - rise) ** 2));
+      ctx.translate(-site.x, -(site.y + 8));
+      siteGlyph(ctx, site, time);
+      ctx.restore();
+    } else siteGlyph(ctx, site, time);
     ctx.font = font(14, { bold: true });
     ctx.textAlign = 'center';
     ctx.fillStyle = site.done ? INK.good : color;
@@ -449,7 +470,7 @@ export function drawSurface(ctx, expedition, time) {
   ctx.fillRect(0, 0, SURFACE_W, SURFACE_H);
   ctx.restore();
   drawLander(ctx, surface, rover, time);
-  drawSites(ctx, surface, rover, time);
+  drawSites(ctx, surface, rover, time, expedition.time);
   drawRover(ctx, rover, time);
 }
 

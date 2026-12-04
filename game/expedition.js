@@ -557,6 +557,7 @@ function stepSurface(expedition, dt, controls) {
   const site = siteUnderRover(rover, surface);
   if (site) {
     site.done = true;
+    site.doneAt = expedition.time; // the surface view raises the find from this moment
     const body = bodyById(expedition.sector, surface.bodyId);
     if (site.kind === 'discovery') {
       const discovery = discoveryById(site.discoveryId);
