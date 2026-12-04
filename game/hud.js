@@ -229,6 +229,10 @@ function drawRouteCard(ctx, expedition, x, y, w, h) {
     ctx.fillStyle = INK.creamDim;
     wrapText(ctx, 'Click a world, a station or any point of the chart to price a course in fuel and days.', w - 28).forEach((l, i) => ctx.fillText(l, x + 14, y + 34 + i * 18));
     ctx.font = font(12, { bold: true });
+    if (expedition.job) {
+      ctx.fillStyle = INK.gold;
+      ctx.fillText(`OPEN JOB: READ ${expedition.job.starName.toUpperCase()} FOR ${expedition.job.pay}₡`, x + 14, y + h - 42);
+    }
     ctx.fillStyle = INK.goldDim;
     ctx.fillText(`DRIVE: ${DRIVE_MODES[expedition.driveMode].label}   [F] SWITCH`, x + 14, y + h - 18);
     ctx.restore();
