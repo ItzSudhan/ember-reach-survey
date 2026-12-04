@@ -965,7 +965,8 @@ export function drawFlightChart(ctx, expedition, camera, time, { markers = false
   drawVeil(ctx, camera, sector, expedition.veilOpen, time);
   // Every label drawn before the worlds keeps clear of where their names will go.
   const names = namesToCome(ctx, expedition, camera);
-  drawHazards(ctx, camera, sector, time, names);
+  const lark = worldToScreen(camera, ship.x, ship.y);
+  drawHazards(ctx, camera, sector, time, [...names, { x0: lark.x - 34, y0: lark.y - 22, x1: lark.x + 34, y1: lark.y + 22 }]);
   drawOrbits(ctx, camera, sector);
   drawRangeRings(ctx, expedition, camera, names);
   drawEchoes(ctx, expedition, camera, time, names);
@@ -1067,7 +1068,8 @@ function placeEdgeMarkers(ctx, expedition, camera) {
     // Markers come last and give way to every label already on the chart.
     const crowded = edgeMarkers.some((m) => Math.hypot(m.x - x, m.y - y) < 34 || (box.x0 < m.box.x1 && box.x1 > m.box.x0 && box.y0 < m.box.y1 && box.y1 > m.box.y0));
     // Up to four stars and stations; an echo may take a fifth place.
-    if (crowded || edgeMarkers.length >= (body ? 4 : 5) || overlapsBlock(Math.min(box.x0, x - 12), Math.min(box.y0, y - 10), Math.max(box.x1, x + 12), Math.max(box.y1, y + 10))) continue;
+    const span = [Math.min(box.x0, x - 12), Math.min(box.y0, y - 10), Math.max(box.x1, x + 12), Math.max(box.y1, y + 10)];
+    if (crowded || edgeMarkers.length >= (body ? 4 : 5) || overlapsBlock(...span) || coversName(...span)) continue;
     labelBlocks.push(box);
     edgeMarkers.push({ x, y, body: body ?? null, point: point ?? null, box, a, label, color, tx, ty, w, right: dx > 0 });
   }
