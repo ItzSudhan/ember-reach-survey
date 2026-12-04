@@ -36,7 +36,7 @@ try {
   await page.key('KeyA', 'a', 300);
   await page.key('KeyS', 's', 400);
   step('hand flown');
-  for (const k of ['KeyC', 'KeyC', 'KeyM', 'KeyM', 'KeyH', 'KeyH']) {
+  for (const k of ['KeyC', 'KeyC', 'KeyM', 'KeyM', 'KeyH', 'KeyH', 'KeyP', 'KeyP']) {
     await page.key(k);
     await chrome.sleep(250);
   }

@@ -250,11 +250,27 @@ function drawStrainGlow(strain, time) {
 }
 
 function drawPauseBadge() {
+  const exp = game.expedition;
   ctx.save();
-  ctx.font = font(30, { bold: true });
+  ctx.fillStyle = 'rgba(6,10,21,0.45)';
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  const w = 460;
+  const h = 96;
+  const x = VIEW_W / 2 - w / 2;
+  const y = VIEW_H / 2 - h / 2 - 20;
+  ctx.fillStyle = 'rgba(9,14,28,0.94)';
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = INK.gold;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
   ctx.textAlign = 'center';
+  ctx.font = font(30, { bold: true });
   ctx.fillStyle = INK.gold;
-  ctx.fillText('PAUSED  ·  P TO RESUME', VIEW_W / 2, VIEW_H / 2);
+  ctx.fillText('PAUSED', VIEW_W / 2, y + 44);
+  ctx.font = font(14, { italic: true });
+  ctx.fillStyle = INK.creamDim;
+  const left = Math.max(0, Math.ceil(exp.ledger.dayLimit - exp.ledger.day));
+  ctx.fillText(`The clock is stopped with ${left} days left on the contract  ·  P to resume`, VIEW_W / 2, y + 74);
   ctx.restore();
 }
 
