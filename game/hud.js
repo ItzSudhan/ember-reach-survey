@@ -85,6 +85,8 @@ export function drawLogPanel(ctx, log, x, y, w, h, title = "CAPTAIN'S LOG") {
   // Newest at the bottom; only whole entries, so no half-cut line sits under the title.
   for (let i = log.entries.length - 1; i >= 0; i--) {
     const e = log.entries[i];
+    // Wrapped in the weight it is drawn in: finds are bold and run wider.
+    ctx.font = font(13, { bold: e.tone === 'wonder' || e.tone === 'find' });
     const lines = wrapText(ctx, e.text, w - 62);
     const height = lines.length * 16 + 5;
     if (used + height > h - 26) break;
