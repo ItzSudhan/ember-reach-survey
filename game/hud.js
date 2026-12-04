@@ -133,7 +133,7 @@ function drawLedgerPanel(ctx, expedition, x, y, w, h) {
     ctx.fillStyle = INK.good;
     ctx.fillText('DOCKED AT HOME', x + 14, y + 46);
     ctx.fillStyle = INK.creamDim;
-    ctx.fillText(`${Math.max(0, Math.floor(ledger.dayLimit - ledger.day))} days left on the contract`, x + 14, y + 63);
+    ctx.fillText(`${Math.max(0, Math.ceil(ledger.dayLimit - ledger.day))} days left on the contract`, x + 14, y + 63);
   } else {
     const homeLine = (mode, yy) => {
       const p = home[mode];

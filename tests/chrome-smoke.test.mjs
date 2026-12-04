@@ -38,6 +38,12 @@ try {
     await chrome.sleep(250);
   }
   step('codex, chart and help opened and closed');
+  // Plot from the sector chart: a click on open space there sets a course to that point.
+  await page.key('KeyM');
+  await chrome.sleep(250);
+  await page.click(330, 420);
+  await chrome.sleep(250);
+  step('plotted from the sector chart');
   await page.key('KeyE');
   await chrome.sleep(1500);
   problems.push(...page.errors.map((e) => `play: ${e}`));
