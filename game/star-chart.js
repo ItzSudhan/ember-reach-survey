@@ -537,7 +537,10 @@ function namesToCome(ctx, expedition, camera) {
     const p = worldToScreen(camera, b.x, b.y);
     const r = bodyScreenRadius(b, camera.zoom);
     if (p.x < 300 || p.x > 980 || p.y < 60 || p.y > 760) continue;
-    names.push({ x0: p.x - r, y0: p.y - r - 2, x1: p.x + r + 12 + ctx.measureText(b.name).width, y1: p.y + r + 20 });
+    const nw = ctx.measureText(b.name).width;
+    // A star's name and its UNCHARTED SYSTEM line sit under it; a station's fuel line under its name.
+    if (b.kind === 'star' || b.kind === 'pulsar') names.push({ x0: p.x - r, y0: p.y - r - 2, x1: p.x + r + 12 + Math.max(nw * 1.15, b.scanned ? 0 : 112), y1: p.y + r + (b.scanned ? 24 : 38) });
+    else names.push({ x0: p.x - r, y0: p.y - r - 2, x1: p.x + r + 12 + Math.max(nw, b.kind === 'station' ? 96 : 0), y1: p.y + r + (b.kind === 'station' ? 24 : 20) });
   }
   ctx.restore();
   return names;
