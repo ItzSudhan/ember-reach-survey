@@ -161,7 +161,7 @@ function drawPlateHover(exp) {
   if (!pick?.body || pick.body === exp.docked) return;
   const p = worldToPlate(exp.sector, CHART_PLATE, pick.body.x, pick.body.y);
   const plate = { x0: CHART_PLATE.x, x1: CHART_PLATE.x + CHART_PLATE.w, y0: CHART_PLATE.y, y1: CHART_PLATE.y + CHART_PLATE.h - 24 };
-  drawPriceRing(exp, pick.body, p, 11, plate, pick.body.name);
+  drawPriceRing(exp, { body: pick.body }, p, 11, plate, pick.body.name);
 }
 
 /**
@@ -172,14 +172,17 @@ function drawHover(exp) {
   const m = input.mouse;
   const hit = overHud(m) ? null : bodyAt(m);
   const shown = hit && hit.body !== exp.target?.body && hit.body !== exp.course?.plan.target.body && exp.docked !== hit.body;
+  // An echo's chevron is priced as the point in the middle of its wedge.
+  const echo = !hit && !overHud(m) ? edgeMarkerHits().find((mk) => mk.point && Math.hypot(mk.x - m.x, mk.y - m.y) < 22) : null;
   // A faint tick each time the pointer comes to a new world's price.
-  const id = shown ? hit.body.id : null;
+  const id = shown ? hit.body.id : echo ? echo.label : null;
   if (id !== game.hoverId && id !== null) sound.play({ type: 'hover' });
   game.hoverId = id;
+  if (echo) return drawPriceRing(exp, { ...echo.point }, echo, 16, null, echo.point.name);
   if (!shown) return;
   const b = hit.body;
   const p = hit.marker ?? worldToScreen(game.camera, b.x, b.y);
-  drawPriceRing(exp, b, p, hit.marker ? 16 : bodyScreenRadius(b, game.camera.zoom) + 10);
+  drawPriceRing(exp, { body: b }, p, hit.marker ? 16 : bodyScreenRadius(b, game.camera.zoom) + 10);
 }
 
 /** Where the plotted course, or the whole voyage, leaves the LARK in a drive mode: the next stop's start. */
@@ -203,15 +206,15 @@ function voyageEnd(exp, mode) {
  * A dashed gold ring of radius `r` round screen point `p`, and the trip's fuel in both drives
  * on a tag kept inside `bounds` (the open chart by default), headed by `name` if given.
  */
-function drawPriceRing(exp, b, p, r, bounds = null, name = '') {
+function drawPriceRing(exp, target, p, r, bounds = null, name = '') {
   const avoidNames = !bounds; // the flight chart's names are known; the sector chart's are not
   bounds ??= { x0: 316, x1: 966, y0: 76, y1: 700 };
   const m = input.mouse;
   // With SHIFT held the world would be added as the voyage's next stop, so it is priced from
   // where the voyage ends, not from where the LARK is.
   const asStop = input.shiftHeld() && exp.target;
-  const burn = planRoute(exp, { body: b }, 'burn', asStop ? voyageEnd(exp, 'burn') : null);
-  const drift = planRoute(exp, { body: b }, 'drift', asStop ? voyageEnd(exp, 'drift') : null);
+  const burn = planRoute(exp, target, 'burn', asStop ? voyageEnd(exp, 'burn') : null);
+  const drift = planRoute(exp, target, 'drift', asStop ? voyageEnd(exp, 'drift') : null);
   if (asStop) name = `${name ? `${name} AS ` : ''}STOP ${exp.stops.length + 2}`;
   ctx.save();
   ctx.strokeStyle = INK.gold;
