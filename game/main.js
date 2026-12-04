@@ -175,14 +175,29 @@ function drawHover(exp) {
   drawPriceRing(exp, b, p, hit.marker ? 16 : bodyScreenRadius(b, game.camera.zoom) + 10);
 }
 
+/** Where the plotted course, or the whole voyage, leaves the LARK in a drive mode: the next stop's start. */
+function voyageEnd(exp, mode) {
+  const v = exp.voyage?.[mode];
+  if (v) {
+    const last = v.legs[v.legs.length - 1];
+    return { x: last.aim.x, y: last.aim.y, day: v.endDay, fuel: v.fuelLeft, hull: exp.ledger.hull - v.hull };
+  }
+  const plan = exp.plan[mode];
+  return { x: plan.aim.x, y: plan.aim.y, day: plan.arriveDay, fuel: exp.ledger.fuel - plan.fuel, hull: exp.ledger.hull - plan.hull };
+}
+
 /**
  * A dashed gold ring of radius `r` round screen point `p`, and the trip's fuel in both drives
  * on a tag kept inside `bounds` (the open chart by default), headed by `name` if given.
  */
 function drawPriceRing(exp, b, p, r, bounds = { x0: 316, x1: 966, y0: 76, y1: 700 }, name = '') {
   const m = input.mouse;
-  const burn = planRoute(exp, { body: b }, 'burn');
-  const drift = planRoute(exp, { body: b }, 'drift');
+  // With SHIFT held the world would be added as the voyage's next stop, so it is priced from
+  // where the voyage ends, not from where the LARK is.
+  const asStop = input.shiftHeld() && exp.target && !exp.course;
+  const burn = planRoute(exp, { body: b }, 'burn', asStop ? voyageEnd(exp, 'burn') : null);
+  const drift = planRoute(exp, { body: b }, 'drift', asStop ? voyageEnd(exp, 'drift') : null);
+  if (asStop) name = `${name ? `${name} AS ` : ''}STOP ${exp.stops.length + 2}`;
   ctx.save();
   ctx.strokeStyle = INK.gold;
   ctx.lineWidth = 1.5;

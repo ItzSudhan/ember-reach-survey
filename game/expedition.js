@@ -113,6 +113,9 @@ export function queueStop(expedition, target) {
     return true;
   }
   if (expedition.stops.length >= MAX_STOPS) return false;
+  // The same world twice in a row is no leg at all.
+  const last = expedition.stops.at(-1) ?? expedition.target;
+  if (target.body && last.body === target.body) return false;
   expedition.stops.push(target);
   refreshVoyage(expedition);
   return true;

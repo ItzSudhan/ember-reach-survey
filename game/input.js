@@ -43,6 +43,10 @@ export function createInput(canvas, frame) {
         right: held.has('KeyD') || held.has('ArrowRight'),
       };
     },
+    /** Whether either SHIFT key is down (a click then adds a voyage stop). */
+    shiftHeld() {
+      return held.has('ShiftLeft') || held.has('ShiftRight');
+    },
     takePresses() {
       return presses.splice(0);
     },

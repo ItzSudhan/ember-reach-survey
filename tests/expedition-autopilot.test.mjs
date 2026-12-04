@@ -265,6 +265,7 @@ for (const seed of [1, 2, 3, 7, 42, 'reach']) {
   while (e.course && guard++ < 20000) stepExpedition(e, 1 / 30, idle);
   stepExpedition(e, 1 / 30, idle);
   check(e.target?.body === near[2] && e.stops.length === 0 && e.voyage === null, 'the last stop is a plain course');
+  check(!queueStop(e, { body: near[2] }), 'the same world twice in a row is refused');
   for (let i = 0; i < MAX_STOPS + 2; i++) queueStop(e, { body: near[i % 3] });
   check(e.stops.length === MAX_STOPS, `a voyage holds at most ${MAX_STOPS} more stops`);
   selectTarget(e, { body: near[0] });
