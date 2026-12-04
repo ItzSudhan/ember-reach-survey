@@ -355,6 +355,13 @@ function surveyMark(ctx, expedition, body, x, y, r) {
 
 function drawBodies(ctx, expedition, camera, time, labelled) {
   const { sector } = expedition;
+  // Every drawn world's disc on screen, so a name moved aside can keep off them.
+  const discs = [];
+  for (const b of sector.bodies) {
+    if (!b.charted && b.kind !== 'star' && b.kind !== 'pulsar') continue;
+    const p = worldToScreen(camera, b.x, b.y);
+    discs.push({ b, x: p.x, y: p.y, r: bodyScreenRadius(b, camera.zoom) + 4 });
+  }
   for (const b of sector.bodies) {
     const stellar = b.kind === 'star' || b.kind === 'pulsar';
     if (!b.charted && !stellar) continue;
@@ -373,16 +380,23 @@ function drawBodies(ctx, expedition, camera, time, labelled) {
     // A docked LARK sits off the station's right side; its name then goes underneath, centred
     // (on the left it would run under the captain's log at the start of every survey).
     const shipHere = expedition.docked === b;
-    ctx.textAlign = shipHere ? 'center' : 'left';
-    ctx.shadowColor = 'rgba(0,0,0,0.9)';
-    ctx.shadowBlur = 4;
-    const lx = shipHere ? p.x : p.x + r + 8;
-    const ly = p.y + (stellar ? r + 18 : shipHere ? r + 30 : 4);
-    ctx.fillText(b.name, lx, ly);
     const nw = ctx.measureText(b.name).width;
     const second = stellar && !b.scanned ? 112 : b.kind === 'station' ? 96 : 0;
     const bw = Math.max(nw, second);
-    nameBlocks.push({ x0: shipHere ? lx - bw / 2 : lx, y0: ly - 13, x1: shipHere ? lx + bw / 2 : lx + bw, y1: ly + (second ? 18 : 4) });
+    // A name that would run under the HUD cards on the right goes on the world's left instead,
+    // if the world itself is in the open and the name would cover no other world there.
+    const fx0 = p.x - r - 8 - bw;
+    const fy = p.y + (stellar ? r + 18 : 4);
+    const flip = !shipHere && p.x < OPEN_CHART.x1 && p.x + r + 8 + bw > OPEN_CHART.x1 && fx0 > OPEN_CHART.x0
+      && !discs.some((d) => d.b !== b && fx0 < d.x + d.r && p.x - r - 8 > d.x - d.r && fy - 13 < d.y + d.r && fy + 4 > d.y - d.r);
+    ctx.textAlign = shipHere ? 'center' : flip ? 'right' : 'left';
+    ctx.shadowColor = 'rgba(0,0,0,0.9)';
+    ctx.shadowBlur = 4;
+    const lx = shipHere ? p.x : flip ? p.x - r - 8 : p.x + r + 8;
+    const ly = p.y + (stellar ? r + 18 : shipHere ? r + 30 : 4);
+    ctx.fillText(b.name, lx, ly);
+    const x0 = shipHere ? lx - bw / 2 : flip ? lx - bw : lx;
+    nameBlocks.push({ x0, y0: ly - 13, x1: x0 + bw, y1: ly + (second ? 18 : 4) });
     if (stellar && !b.scanned) {
       ctx.font = font(11, { bold: true });
       ctx.fillStyle = 'rgba(243,231,200,0.55)';
