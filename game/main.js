@@ -27,6 +27,7 @@ const game = {
   time: 0,
   paused: false,
   frozen: false,
+  strain: 0, // 0..1: how hard a hazard is shaking the LARK right now
 };
 
 function newExpedition(seed) {
@@ -185,10 +186,21 @@ function update(dt) {
   exp.events.length = 0;
   sound.engine(exp.mode === 'flight' ? exp.ship.flame : 0);
   if (exp.mode === 'flight') followShip(game.camera, exp.ship, dt, cameraFocus(exp));
+  const hurting = exp.mode === 'flight' && exp.hazardNow;
+  game.strain = hurting ? Math.min(1, game.strain + dt * 4) : Math.max(0, game.strain - dt * 2.5);
   if (exp.ending) {
     game.screen = 'result';
     game.overlay = null;
   }
+}
+
+function drawStrainGlow(strain, time) {
+  // Centred on the open chart between the HUD cards, so the glow shows where the player looks.
+  const g = ctx.createRadialGradient(641, 400, 170, 641, 400, 430);
+  g.addColorStop(0, 'rgba(255,106,85,0)');
+  g.addColorStop(1, `rgba(255,106,85,${(0.26 + 0.1 * Math.sin(time * 7)) * strain})`);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 }
 
 function drawPauseBadge() {
@@ -226,7 +238,13 @@ function draw() {
     drawCallout(ctx, exp, null);
     drawControlsStrip(ctx, SURFACE_CONTROLS);
   } else {
+    // Inside a storm or debris the chart judders (the HUD holds still) and the edges glow red.
+    const jolt = game.strain * 3;
+    ctx.save();
+    ctx.translate(Math.sin(game.time * 53) * jolt, Math.cos(game.time * 47) * jolt);
     drawFlightChart(ctx, exp, game.camera, game.time, { markers: true });
+    ctx.restore();
+    if (game.strain > 0) drawStrainGlow(game.strain, game.time);
     drawFlightHud(ctx, exp, game.camera, game.time);
   }
   if (game.screen !== 'title') {
@@ -263,6 +281,7 @@ if (shot) {
     pulse: params.has('pulse') ? Number(params.get('pulse')) : undefined,
   };
   Object.assign(game, buildShotScene(shot, game.seed, options));
+  if (params.has('strain')) game.strain = Number(params.get('strain'));
   game.frozen = true;
   draw();
   window.addEventListener('resize', draw);
