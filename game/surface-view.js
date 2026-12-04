@@ -124,7 +124,10 @@ function drawLander(ctx, surface, rover, time) {
     ctx.fillStyle = INK.good;
     ctx.fillText(text, x, y + 99);
   } else {
+    // Shadowed like the site labels, so it reads over a crater rim too.
     ctx.fillStyle = INK.gold;
+    ctx.shadowColor = 'rgba(0,0,0,0.9)';
+    ctx.shadowBlur = 4;
     ctx.fillText('LANDER', x, y + 70);
   }
   ctx.restore();
