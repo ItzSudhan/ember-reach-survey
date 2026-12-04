@@ -1,7 +1,8 @@
 // The autopilot captain: a simple seeded player that flies a whole expedition by the same
 // rules and keys a person uses. The logic test runs it to the end, and the screenshot scenes
 // run it to a moment mid-survey so every picture is a real state of the game.
-import { selectTarget, engage, scan, land, liftOff, refuelAndRepair, fileSurvey, setDriveMode, routeHome, stepExpedition } from './expedition.js';
+import { selectTarget, engage, scan, land, liftOff, fileSurvey, setDriveMode, routeHome, stepExpedition } from './expedition.js';
+import { refuelAndRepair } from './station-trade.js';
 import { planRoute, DRIVE_MODES } from './route-planner.js';
 import { discoveryById } from './discovery-table.js';
 import { steerRoverToward, atLander } from './rover.js';

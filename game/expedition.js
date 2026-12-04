@@ -1,13 +1,13 @@
 // The expedition: one survey run of the LARK from Beacon Hollow and back. It owns the rules
 // that tie the other systems together: time passing, courses flown, station-keeping, hazards,
-// scans and their echoes, the discoveries and what they change, docking (refits and rumours),
-// landing, the contract and the ending.
+// scans and their echoes, the discoveries and what they change, docking, landing, the
+// contract and the ending. What credits buy at a station is in station-trade.js.
 import { generateSector, bodyById, tierOfX } from './sector-generator.js';
 import { advanceOrbits } from './orbital-drift.js';
 import { createShip, applyManualThrust, integrateDrift, recordTrail, shipSpeed } from './thrust-model.js';
-import { createLedger, START_FUEL, START_HULL, spendFuel, addFuel, raiseTank, damageHull, repairHull, passDays, earnCredits, spendCredits, fuelPercent } from './fuel-ledger.js';
+import { createLedger, START_FUEL, START_HULL, spendFuel, addFuel, raiseTank, damageHull, repairHull, passDays, earnCredits, fuelPercent } from './fuel-ledger.js';
 import { planBothModes, engageCourse, stepCourse, SECONDS_PER_DAY, DRIVE_MODES, STORM_DPS, VEIL_DPS, planRoute, rangeFor } from './route-planner.js';
-import { firePulse, stepPulses, readBody, scanRanges, listenForEcho, SCAN_DAYS } from './scanner.js';
+import { firePulse, stepPulses, readBody, scanRanges, listenForEcho, rememberEcho, SCAN_DAYS } from './scanner.js';
 import { createLog, writeLog } from './captains-log.js';
 import { discoveryById, isWonder, RARITY, DISCOVERY_COUNT, CONTRACT_WONDERS } from './discovery-table.js';
 import { generateSurface } from './planet-surface.js';
@@ -125,94 +125,6 @@ export function scan(expedition) {
   if (!pulse) return false;
   passDays(expedition.ledger, SCAN_DAYS, 'Scan pulse');
   expedition.events.push({ type: 'scan' });
-  return true;
-}
-
-/** Buys fuel then repairs at a docked station, as far as the credits go. */
-export function refuelAndRepair(expedition) {
-  const station = expedition.docked;
-  if (!station) return false;
-  const { ledger } = expedition;
-  let bought = 0;
-  let fixed = 0;
-  const fuelWanted = Math.floor(ledger.maxFuel - ledger.fuel);
-  const fuelAfford = station.fuelPrice ? Math.min(fuelWanted, Math.floor(ledger.credits / station.fuelPrice)) : fuelWanted;
-  if (fuelAfford > 0 && (station.fuelPrice === 0 || spendCredits(ledger, fuelAfford * station.fuelPrice, `Fuel at ${station.name}`))) bought = addFuel(ledger, fuelAfford, `Refuel at ${station.name}`);
-  const hullWanted = Math.floor(ledger.maxHull - ledger.hull);
-  const hullAfford = station.repairPrice ? Math.min(hullWanted, Math.floor(ledger.credits / station.repairPrice)) : hullWanted;
-  if (hullAfford > 0 && (station.repairPrice === 0 || spendCredits(ledger, hullAfford * station.repairPrice, `Repairs at ${station.name}`))) fixed = repairHull(ledger, hullAfford, `Repairs at ${station.name}`);
-  if (bought + fixed <= 0) return false;
-  passDays(ledger, 0.5, `Refit at ${station.name}`);
-  writeLog(expedition.log, ledger.day, `Refit at ${station.name}: +${Math.round(bought)} fuel, +${Math.round(fixed)} hull.`, 'fuel');
-  expedition.events.push({ type: 'refuel' });
-  return true;
-}
-
-// A station's rumour: credits spent on knowing where to go instead of on fuel to get there.
-export const RUMOUR_BASE_PRICE = 50;
-export const RUMOUR_PRICE_STEP = 30;
-
-export function rumourPrice(expedition) {
-  return RUMOUR_BASE_PRICE + RUMOUR_PRICE_STEP * expedition.rumours;
-}
-
-/**
- * Buys a rumour at a docked station: an echo toward the nearest wonder not yet read, from
- * anywhere in the sector. Each one costs more than the last. Returns true when bought.
- */
-export function buyRumour(expedition) {
-  const station = expedition.docked;
-  if (!station || expedition.mode !== 'flight') return false;
-  const { ledger } = expedition;
-  const price = rumourPrice(expedition);
-  const echo = listenForEcho(expedition, station, null, { reach: Infinity, wondersOnly: true });
-  if (!echo) {
-    writeLog(expedition.log, ledger.day, `No rumours left at ${station.name}: every wonder is read or heard.`, 'info');
-    return false;
-  }
-  if (!spendCredits(ledger, price, `Rumour at ${station.name}`)) {
-    writeLog(expedition.log, ledger.day, `A rumour costs ${price}₡ at ${station.name}; we hold ${Math.floor(ledger.credits)}₡.`, 'warn');
-    return false;
-  }
-  expedition.rumours += 1;
-  echo.born = expedition.time;
-  echo.rumour = true;
-  expedition.echoes.push(echo);
-  if (expedition.echoes.length > MAX_ECHOES) expedition.echoes.shift();
-  writeLog(expedition.log, ledger.day, `Rumour bought at ${station.name} for ${price}₡: a wonder ~${Math.round(echo.dist / 50) * 50} out to the ${echo.bearing}.`, 'info');
-  expedition.events.push({ type: 'echo', strong: true });
-  return true;
-}
-
-// A bigger tank, fitted at a station: credits turned into range for the rest of the survey.
-export const TANK_STEP = 20;
-export const TANK_MAX_FITS = 4;
-
-/** The next tank fitting's price, or null when the LARK has taken all it can. */
-export function tankPrice(expedition) {
-  return expedition.tankFits >= TANK_MAX_FITS ? null : 150 + 75 * expedition.tankFits;
-}
-
-/** Fits a bigger tank at a docked station (it comes filled). Returns true when fitted. */
-export function fitTank(expedition) {
-  const station = expedition.docked;
-  if (!station || expedition.mode !== 'flight') return false;
-  const { ledger } = expedition;
-  const price = tankPrice(expedition);
-  if (price === null) {
-    writeLog(expedition.log, ledger.day, 'The LARK carries all the tank she can.', 'info');
-    return false;
-  }
-  if (!spendCredits(ledger, price, `Tank at ${station.name}`)) {
-    writeLog(expedition.log, ledger.day, `A bigger tank costs ${price}₡ at ${station.name}; we hold ${Math.floor(ledger.credits)}₡.`, 'warn');
-    return false;
-  }
-  expedition.tankFits += 1;
-  raiseTank(ledger, TANK_STEP);
-  addFuel(ledger, TANK_STEP, `Tank at ${station.name}`);
-  passDays(ledger, 0.5, `Tank fitted at ${station.name}`);
-  writeLog(expedition.log, ledger.day, `Tank fitted at ${station.name} for ${price}₡: ${Math.round(ledger.maxFuel)} fuel now fills her.`, 'fuel');
-  expedition.events.push({ type: 'refuel' });
   return true;
 }
 
@@ -353,9 +265,7 @@ function deepScan(expedition, body, pulse = null) {
     if (!discovery && pulse && !pulse.echoed) echo = listenForEcho(expedition, body, pulse);
     if (echo) {
       pulse.echoed = true;
-      echo.born = expedition.time;
-      expedition.echoes.push(echo);
-      if (expedition.echoes.length > MAX_ECHOES) expedition.echoes.shift();
+      rememberEcho(expedition, echo);
       expedition.events.push({ type: 'echo', strong: echo.strong });
       const strength = echo.strong ? 'a strong signal (a wonder)' : 'a faint signal';
       writeLog(expedition.log, expedition.ledger.day, `Echo at ${body.name}: ${strength} ~${Math.round(echo.dist / 10) * 10} out to the ${echo.bearing}.`, 'info');
@@ -375,8 +285,6 @@ function deepScan(expedition, body, pulse = null) {
     expedition.readout = { ...readBody(body, shown), bodyId: body.id, t: 0, signal: Boolean(discovery && !shown), echo };
   }
 }
-
-const MAX_ECHOES = 6;
 
 // ---- the step -----------------------------------------------------------------------------
 

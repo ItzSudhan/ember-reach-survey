@@ -8,6 +8,7 @@ import { discoveryById, isWonder } from './discovery-table.js';
 export const BASE_SCAN_RANGE = 520;
 export const ECHO_REACH = 1200;
 export const ECHO_SPREAD = 0.22; // half-width of the echo's wedge, radians
+export const MAX_ECHOES = 6; // the chart keeps the newest few; older ones fade off it
 const COMPASS = ['E', 'SE', 'S', 'SW', 'W', 'NW', 'N', 'NE'];
 export const BASE_DEEP_RANGE = 210;
 export const WAVE_SPEED = 820;
@@ -92,4 +93,11 @@ export function readBody(body, discovery) {
   lines.push(body.reading);
   if (body.landable) lines.push('Landable: rover sites below');
   return { title: body.name, kind: kindLabel, lines, discovery };
+}
+
+/** Puts a heard echo on the chart (it grows in from now), keeping only the newest few. */
+export function rememberEcho(expedition, echo) {
+  echo.born = expedition.time;
+  expedition.echoes.push(echo);
+  if (expedition.echoes.length > MAX_ECHOES) expedition.echoes.shift();
 }

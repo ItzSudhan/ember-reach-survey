@@ -1,7 +1,8 @@
 // Boots the atlas: sizes the canvas to the window (a 1280x800 frame, letterboxed), runs the
 // loop, routes keys and clicks to the current screen (title, flight, surface, help, codex,
 // chart, result) and, with ?shot=<scene>&seed=<n>, freezes a seeded scene for screenshots.
-import { createExpedition, stepExpedition, selectTarget, clearTarget, engage, toggleDriveMode, scan, land, liftOff, refuelAndRepair, buyRumour, fitTank, fileSurvey } from './expedition.js';
+import { createExpedition, stepExpedition, selectTarget, clearTarget, engage, toggleDriveMode, scan, land, liftOff, fileSurvey } from './expedition.js';
+import { refuelAndRepair, buyRumour, fitTank } from './station-trade.js';
 import { drawFlightHud, drawCallout, drawControlsStrip, drawTopBar, drawReadout, drawLogPanel, LAYOUT } from './hud.js';
 import { drawFlightChart, bodyScreenRadius, edgeMarkerHits } from './star-chart.js';
 import { plateToWorld, worldToPlate } from './sector-plate.js';

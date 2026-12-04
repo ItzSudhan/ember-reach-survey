@@ -2,7 +2,8 @@
 // Checks the sector, the fuel and day accounting, discoveries and their effects, and that
 // every run reaches a scored ending. Run: node tests/expedition-autopilot.test.mjs
 import assert from 'node:assert/strict';
-import { createExpedition, selectTarget, engage, scan, stepExpedition, applyDiscovery, wondersFound, buyRumour, rumourPrice, fitTank, tankPrice } from '../game/expedition.js';
+import { createExpedition, selectTarget, engage, scan, stepExpedition, applyDiscovery, wondersFound } from '../game/expedition.js';
+import { buyRumour, rumourPrice, fitTank, tankPrice } from '../game/station-trade.js';
 import { listenForEcho, ECHO_SPREAD } from '../game/scanner.js';
 import { createCaptain, runCaptain } from '../game/autopilot-captain.js';
 import { DISCOVERIES, discoveryById } from '../game/discovery-table.js';

@@ -8,7 +8,8 @@ import { worldToScreen, VIEW_W, VIEW_H } from './chart-camera.js';
 import { INK, font, drawPanel, wrapText, drawGauge } from './palette.js';
 import { RARITY, discoveryById, DISCOVERY_COUNT, CONTRACT_WONDERS } from './discovery-table.js';
 import { DRIVE_MODES, homeLegAfter } from './route-planner.js';
-import { wondersFound, routeHome, rumourPrice, tankPrice, TANK_STEP } from './expedition.js';
+import { wondersFound, routeHome } from './expedition.js';
+import { rumourPrice, tankPrice, TANK_STEP } from './station-trade.js';
 import { scanRanges } from './scanner.js';
 import { drawBody } from './planet-painter.js';
 

@@ -10,7 +10,7 @@ Pointing at a world prices it in both drives before you click. The route planner
 
 Controls: click to plot a course (on the chart, on an edge chevron or on the sector chart), `Space` engages it, `F` toggles BURN/DRIFT, `W A S D` or the arrows give manual thrust, `E` scans, `L` lands or lifts off, `R` refuels at a station, `B` buys a station's rumour (an echo toward the nearest unread wonder, dearer each time, paid from the same credits as fuel), `U` fits a bigger tank there (+20, up to four times), `M` opens the sector chart, `C` the codex, `H` how to play, `P` pause, `N` mute.
 
-Each system has its own file under `game/`: `sector-generator.js`, `orbital-drift.js`, `thrust-model.js`, `fuel-ledger.js`, `route-planner.js`, `scanner.js`, `discovery-table.js`, `captains-log.js`, `planet-surface.js`, `rover.js`, `expedition.js` (the rules that tie them together), then the drawing: `chart-camera.js`, `star-chart.js`, `sector-plate.js`, `hud.js`, `planet-painter.js`, `ship-painter.js`, `surface-view.js` and `screens.js`.
+Each system has its own file under `game/`: `sector-generator.js`, `orbital-drift.js`, `thrust-model.js`, `fuel-ledger.js`, `route-planner.js`, `scanner.js`, `discovery-table.js`, `captains-log.js`, `planet-surface.js`, `rover.js`, `station-trade.js` (refits, rumours and tanks), `expedition.js` (the rules that tie them together), then the drawing: `chart-camera.js`, `star-chart.js`, `sector-plate.js`, `hud.js`, `planet-painter.js`, `ship-painter.js`, `surface-view.js` and `screens.js`.
 
 ## Run it
 
