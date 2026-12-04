@@ -3,7 +3,9 @@
 // chart, result) and, with ?shot=<scene>&seed=<n>, freezes a seeded scene for screenshots.
 import { createExpedition, stepExpedition, selectTarget, clearTarget, engage, toggleDriveMode, scan, land, liftOff, refuelAndRepair, buyRumour, fitTank, fileSurvey } from './expedition.js';
 import { drawFlightHud, drawCallout, drawControlsStrip, drawTopBar, drawReadout, drawLogPanel, LAYOUT } from './hud.js';
-import { createCamera, followShip, drawFlightChart, screenToWorld, worldToScreen, bodyScreenRadius, edgeMarkerHits, plateToWorld, worldToPlate, VIEW_W, VIEW_H } from './star-chart.js';
+import { drawFlightChart, bodyScreenRadius, edgeMarkerHits } from './star-chart.js';
+import { plateToWorld, worldToPlate } from './sector-plate.js';
+import { createCamera, followShip, screenToWorld, worldToScreen, VIEW_W, VIEW_H } from './chart-camera.js';
 import { drawSurface, drawRoverPanel, SURFACE_CONTROLS } from './surface-view.js';
 import { drawTitle, drawHelpOverlay, drawCodex, drawChartOverlay, drawResults, CHART_PLATE } from './screens.js';
 import { createInput } from './input.js';

@@ -4,7 +4,8 @@
 import { INK, font, drawPanel, wrapText } from './palette.js';
 import { DISCOVERIES, RARITY, DISCOVERY_COUNT, CONTRACT_WONDERS, discoveryById } from './discovery-table.js';
 import { TIER_BANDS } from './sector-generator.js';
-import { drawSectorPlate, VIEW_W, VIEW_H } from './star-chart.js';
+import { drawSectorPlate } from './sector-plate.js';
+import { VIEW_W, VIEW_H } from './chart-camera.js';
 import { drawLogPanel, drawControlsStrip } from './hud.js';
 import { wondersFound, chartedCount } from './expedition.js';
 import { drawShip } from './ship-painter.js';

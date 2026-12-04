@@ -4,7 +4,7 @@
 // screenshot is a true render of a real state of the game.
 import { createExpedition, stepExpedition, selectTarget, scan } from './expedition.js';
 import { createCaptain, runCaptain, captainControls } from './autopilot-captain.js';
-import { createCamera } from './star-chart.js';
+import { createCamera } from './chart-camera.js';
 import { discoveryById, RARITY } from './discovery-table.js';
 import { planRoute } from './route-planner.js';
 
