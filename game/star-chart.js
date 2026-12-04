@@ -1055,6 +1055,29 @@ export function drawSectorPlate(ctx, expedition, rect, time, { detail = false, r
       }
     }
   }
+  if (expedition.ending && expedition.ending.reason !== 'returned' && detail) {
+    // Where a failed survey ended: a red cross on the chart, named for how it ended.
+    const sp = P(ship.x, ship.y);
+    ctx.strokeStyle = INK.warn;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(sp.x - 7, sp.y - 7);
+    ctx.lineTo(sp.x + 7, sp.y + 7);
+    ctx.moveTo(sp.x + 7, sp.y - 7);
+    ctx.lineTo(sp.x - 7, sp.y + 7);
+    ctx.stroke();
+    const words = { late: 'DAY 45 PASSED HERE', lost: 'HULL BREACHED HERE', stranded: 'ADRIFT HERE' }[expedition.ending.reason];
+    ctx.font = font(11, { bold: true });
+    const w = ctx.measureText(words).width + 10;
+    // Below, above, then either side of the cross: wherever it covers no other name.
+    const spots = [[-w / 2, 11], [-w / 2, -27], [11, -8], [-11 - w, -8]].map(([dx, dy]) => ({ x: Math.min(rect.x + rect.w - w - 4, Math.max(rect.x + 4, sp.x + dx)), y: sp.y + dy }));
+    const free = spots.find((s) => !placed.some((o) => s.x < o.x1 && s.x + w > o.x0 && s.y < o.y1 && s.y + 16 > o.y0)) ?? spots[0];
+    ctx.fillStyle = 'rgba(6,10,21,0.85)';
+    ctx.fillRect(free.x, free.y, w, 16);
+    ctx.fillStyle = INK.warn;
+    ctx.textAlign = 'left';
+    ctx.fillText(words, free.x + 5, free.y + 12);
+  }
   if (!expedition.ending) {
     const sp = P(ship.x, ship.y);
     ctx.strokeStyle = hexAlpha(INK.burn, 0.7);
