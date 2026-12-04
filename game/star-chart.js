@@ -980,7 +980,8 @@ function placeEdgeMarkers(ctx, expedition, camera) {
     const a = Math.atan2(dy, dx);
     // Name and distance sit on the inner side of the chevron; skip one that would cover another.
     ctx.font = font(11, { bold: true });
-    const label = `${b.name.toUpperCase()}  ${Math.round(d)}`;
+    const job = expedition.job?.starId === b.id;
+    const label = `${b.name.toUpperCase()}  ${Math.round(d)}${job ? '  · JOB' : ''}`;
     const w = ctx.measureText(label).width + 8;
     const tx = x - Math.cos(a) * 18;
     const ty = y - Math.sin(a) * 18 + 4;
@@ -989,7 +990,7 @@ function placeEdgeMarkers(ctx, expedition, camera) {
     const crowded = edgeMarkers.some((m) => Math.hypot(m.x - x, m.y - y) < 34 || (box.x0 < m.box.x1 && box.x1 > m.box.x0 && box.y0 < m.box.y1 && box.y1 > m.box.y0));
     if (crowded || edgeMarkers.length >= 4 || overlapsBlock(Math.min(box.x0, x - 12), Math.min(box.y0, y - 10), Math.max(box.x1, x + 12), Math.max(box.y1, y + 10))) continue;
     labelBlocks.push(box);
-    const color = b.kind === 'station' ? INK.gold : b.scanned ? hexAlpha(b.star.color, 0.95) : INK.cream;
+    const color = b.kind === 'station' || job ? INK.gold : b.scanned ? hexAlpha(b.star.color, 0.95) : INK.cream;
     edgeMarkers.push({ x, y, body: b, box, a, label, color, tx, ty, w, right: dx > 0 });
   }
   ctx.restore();
