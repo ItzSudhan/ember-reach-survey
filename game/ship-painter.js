@@ -196,9 +196,14 @@ export function drawVelocityTick(ctx, ship, x, y, scale, fits = () => true) {
     { x: ux >= 0 ? tx + ux * 12 + 4 : tx + ux * 12 - 4 - w, y: ty + uy * 12 + 4 },
     { x: mx - uy * 18 - w / 2, y: my + ux * 18 + 4 },
     { x: mx + uy * 18 - w / 2, y: my - ux * 18 + 4 },
+    { x: mx - uy * 34 - w / 2, y: my + ux * 34 + 4 },
+    { x: mx + uy * 34 - w / 2, y: my - ux * 34 + 4 },
   ];
-  const spot = spots.find((s) => fits(s.x - 2, s.y - 10, s.x + w + 2, s.y + 3)) ?? spots[0];
-  ctx.textAlign = 'left';
-  ctx.fillText(text, spot.x, spot.y);
+  // With every spot taken (by the route's price, a name, the callout) the arrow goes unnamed.
+  const spot = spots.find((s) => fits(s.x - 2, s.y - 10, s.x + w + 2, s.y + 3));
+  if (spot) {
+    ctx.textAlign = 'left';
+    ctx.fillText(text, spot.x, spot.y);
+  }
   ctx.restore();
 }
