@@ -11,13 +11,14 @@ import { drawShip } from './ship-painter.js';
 import { drawBody } from './planet-painter.js';
 
 export const HOW_TO_PLAY = [
-  ['PLOT', 'Click any world, station or point of the chart. The route planner prices the trip before you commit: fuel, days and hull lost to hazards on the line.'],
+  ['PLOT', 'Click any world, station or point of the chart, a chevron at its edge, or a star on the sector chart (M). The planner prices the trip before you commit: fuel, days, hull lost to hazards, and whether you could still get home.'],
   ['BURN OR DRIFT', 'BURN is fast and thirsty, DRIFT slow and frugal. F switches, SPACE engages. The two rings round the LARK show how far the tank reaches in each.'],
   ['SCAN', 'E sends a pulse. The wave charts what it touches; worlds inside the inner ring give up their hidden trait and their discovery.'],
   ['DISCOVER', 'Finds change the next move: comet ice and gas skims refill the tank and widen the range ring, buoys and arks chart hidden worlds, the Veil Lens opens the nebula wall.'],
   ['LAND', 'A ▼ SURFACE SIGNAL means the find is on the ground: orbit, press L, drive the rover onto the beacons, return to the pad and lift off.'],
   ['SURVIVE', 'Dock at stations and press R to refuel and repair for credits. Ion storms, debris, star heat and the Veil eat hull. Fly by hand with W A S D.'],
   ['THE CONTRACT', 'Chart 6 wonders (rare or legendary) and dock at Beacon Hollow before Day 45, then press ENTER to file the survey. Deeper regions hold richer finds.'],
+  ['THE SCORE', 'Finds pay by rarity; charted bodies, the contract, days to spare and fuel and hull brought home add to it. Lost or late, you keep only part of the finds. Grades run S to D.'],
 ];
 
 function dim(ctx, alpha = 0.78) {

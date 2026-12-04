@@ -6,13 +6,18 @@
 
 **Atlas of the Ember Reach** is a browser space-exploration game drawn like a star atlas inked in gold on dark paper. You fly the survey cutter LARK out of Beacon Hollow into a seeded, uncharted sector. Plot a route and the chart tells you its price up front, in fuel and in days, with BURN (fast and costly) or DRIFT (slow and cheap). The range ring around the ship shrinks as the tank empties. Each scan pulse sweeps the dark: it charts what it touches and reads the hidden trait of any world close enough. Land the rover on rocky worlds to reach surface sites. Every find goes into the captain's log, and many change your next move: ice caches widen the range ring, survey buoys reveal hidden systems, and the Veil Lens opens the nebula wall in front of the Outer Reach, where the legendary wonders are. Chart six wonders and dock at home before Day 45. The results screen then shows the route you flew, your finds and a survey grade.
 
-Controls: click to plot a course, `Space` engages it, `F` toggles BURN/DRIFT, `W A S D` or the arrows give manual thrust, `E` scans, `L` lands or lifts off, `R` refuels at a station, `M` opens the sector chart, `C` the codex, `H` how to play.
+The route planner also asks the next question for you: with the fuel left on arrival, can you still drift home from there? A find that refills the tank grows the range ring in front of you, with the old ring left as a ghost. Stars and stations past the edge of the view get chevrons with their distance, and the sector chart (`M`) takes clicks too, so a long voyage can be plotted in one move.
+
+Controls: click to plot a course (on the chart, on an edge chevron or on the sector chart), `Space` engages it, `F` toggles BURN/DRIFT, `W A S D` or the arrows give manual thrust, `E` scans, `L` lands or lifts off, `R` refuels at a station, `M` opens the sector chart, `C` the codex, `H` how to play, `P` pause, `N` mute.
+
+Each system has its own file under `game/`: `sector-generator.js`, `orbital-drift.js`, `thrust-model.js`, `fuel-ledger.js`, `route-planner.js`, `scanner.js`, `discovery-table.js`, `captains-log.js`, `planet-surface.js`, `rover.js`, `expedition.js` (the rules that tie them together), then the drawing: `star-chart.js`, `hud.js`, `planet-painter.js`, `ship-painter.js`, `surface-view.js` and `screens.js`.
 
 ## Run it
 
 ```sh
 node serve.ts                                   # play at http://localhost:8080
 node tests/expedition-autopilot.test.mjs        # headless logic test: a seeded captain flies a whole expedition
+node tests/chrome-smoke.test.mjs                # plays it in headless Chrome and fails on any console error
 node tools/take-shots.mjs                       # real headless-Chrome renders of the ?shot= states into screenshots/
 mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 ```
