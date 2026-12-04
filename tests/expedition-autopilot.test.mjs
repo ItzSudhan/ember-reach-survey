@@ -158,6 +158,16 @@ for (const seed of [1, 2, 3, 7, 42, 'reach']) {
   check(e.ledger.hull === hull, 'and no hull lost to the star');
   stepExpedition(e, 1 / 30, { ...idle, thrust: true });
   check(e.hold === null, 'thrust lets go of the hold');
+  // A course to a star stops outside its heat and holds there.
+  const s = createExpedition(37);
+  const sun = s.sector.bodies.find((b) => b.kind === 'star' && Math.hypot(b.x - s.ship.x, b.y - s.ship.y) > 300 && Math.hypot(b.x - s.ship.x, b.y - s.ship.y) < 1500);
+  selectTarget(s, { body: sun });
+  engage(s);
+  guard = 0;
+  while (s.course && guard++ < 20000) stepExpedition(s, 1 / 30, idle);
+  const hullAtStar = s.ledger.hull;
+  for (let t = 0; t < 9; t += 1 / 30) stepExpedition(s, 1 / 30, idle);
+  check(s.ledger.hull === hullAtStar && Math.hypot(s.ship.x - sun.x, s.ship.y - sun.y) > sun.radius + 34, 'parked off a star, the LARK keeps out of its heat');
 }
 
 // 3e. A docked LARK can buy a rumour: an echo toward the nearest unread wonder, dearer each time.

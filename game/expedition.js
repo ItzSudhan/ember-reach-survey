@@ -378,8 +378,8 @@ function stepFlight(expedition, dt, controls) {
     if (result === 'arrived') {
       const body = expedition.target?.body;
       writeLog(expedition.log, ledger.day, body ? `Arrived at ${body.name}.` : 'Reached the plotted point. Holding drift.', 'info');
-      // Arrived at a world or station: hold station on it until the pilot moves.
-      if (body && body.kind !== 'star' && body.kind !== 'pulsar') expedition.hold = { bodyId: body.id, dx: ship.x - body.x, dy: ship.y - body.y };
+      // Arrived: hold station at the stand-off the planner chose (outside a star's heat) until the pilot moves.
+      if (body) expedition.hold = { bodyId: body.id, dx: ship.x - body.x, dy: ship.y - body.y };
       expedition.events.push({ type: 'arrive' });
       clearTarget(expedition);
     } else if (result === 'dry') {
@@ -475,7 +475,8 @@ function findNeighbours(expedition) {
   let orbiting = null;
   let best = Infinity;
   for (const b of sector.bodies) {
-    if (b.kind === 'star' || b.kind === 'pulsar' || b.kind === 'station') continue;
+    // Only a charted world can be orbited (and named in the prompt); a scan charts what is this close.
+    if (b.kind === 'star' || b.kind === 'pulsar' || b.kind === 'station' || !b.charted) continue;
     const d = Math.hypot(b.x - ship.x, b.y - ship.y) - b.radius;
     if (d < ORBIT_REACH && d < best) {
       best = d;

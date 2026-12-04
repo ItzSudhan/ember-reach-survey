@@ -341,6 +341,8 @@ function contextPrompt(expedition) {
   if (docked) return { text: `DOCKED AT ${docked.name.toUpperCase()}  ·  [R] REFUEL ${docked.fuelPrice}₡ & REPAIR ${docked.repairPrice}₡ PER POINT`, color: INK.good };
   if (orbiting?.landable) return { text: `ORBITING ${orbiting.name.toUpperCase()}  ·  [L] LAND THE ROVER  ·  [E] SCAN`, color: INK.scan };
   if (orbiting) return { text: `ORBITING ${orbiting.name.toUpperCase()}  ·  [E] SCAN`, color: INK.scan };
+  const held = expedition.hold && expedition.sector.bodies.find((b) => b.id === expedition.hold.bodyId);
+  if (held && !expedition.course) return { text: `HOLDING OFF ${held.name.toUpperCase()}  ·  [E] SCAN THE SYSTEM  ·  ANY THRUST KEY LETS GO`, color: INK.scan };
   if (ledger.fuel < 15) return { text: 'FUEL LOW: find a comet, skim a giant or dock at a station', color: INK.warn };
   return null;
 }
