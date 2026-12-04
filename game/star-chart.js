@@ -285,7 +285,16 @@ function drawHazards(ctx, camera, sector, time) {
     ctx.font = font(12, { bold: true });
     ctx.textAlign = 'center';
     ctx.fillStyle = h.kind === 'storm' ? INK.storm : '#d8cfbd';
-    ctx.fillText(`${h.label}  −HULL`, p.x, p.y - r - 6);
+    // Over the hazard's top, slid along it (or under it) to stay in the open chart, clear of the HUD.
+    const text = `${h.label}  −HULL`;
+    const w = ctx.measureText(text).width;
+    const lx = Math.max(OPEN_CHART.x0 + w / 2 + 4, Math.min(OPEN_CHART.x1 - w / 2 - 4, p.x));
+    const top = p.y - r - 6;
+    const ly = top - 12 < OPEN_CHART.y0 && p.y + r + 18 < OPEN_CHART.y1 ? p.y + r + 18 : top;
+    if (Math.abs(lx - p.x) < r + w / 2) {
+      ctx.fillText(text, lx, ly);
+      labelBlocks.push({ x0: lx - w / 2, y0: ly - 12, x1: lx + w / 2, y1: ly + 3 });
+    }
     ctx.restore();
   }
 }
