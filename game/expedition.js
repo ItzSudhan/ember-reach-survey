@@ -199,9 +199,21 @@ export function scoreExpedition(expedition, reason) {
     { label: 'Fuel and hull spare', value: reason === 'returned' ? Math.round((ledger.fuel + ledger.hull) / 2) : 0 },
   ];
   const score = lines.reduce((s, l) => s + l.value, 0);
-  const grade = score >= 2800 ? 'S' : score >= 2000 ? 'A' : score >= 1300 ? 'B' : score >= 700 ? 'C' : 'D';
-  return { reason, lines, score, grade, keep, day: ledger.day, wonders };
+  const at = GRADES.findIndex((g) => score >= g.min);
+  const grade = GRADES[at].grade;
+  // The grade above this one and how far off it is, for the results to aim the next run at.
+  const next = at > 0 ? { grade: GRADES[at - 1].grade, short: GRADES[at - 1].min - score } : null;
+  return { reason, lines, score, grade, next, keep, day: ledger.day, wonders };
 }
+
+/** Survey grades, best first, with the score each one starts at. */
+export const GRADES = [
+  { grade: 'S', min: 2800 },
+  { grade: 'A', min: 2000 },
+  { grade: 'B', min: 1300 },
+  { grade: 'C', min: 700 },
+  { grade: 'D', min: -Infinity },
+];
 
 // ---- discoveries ----------------------------------------------------------------------------
 

@@ -281,6 +281,13 @@ export function drawResults(ctx, expedition, time, { newBest = false, reveal = 1
   ctx.font = font(13, { bold: true });
   ctx.fillStyle = INK.goldDim;
   ctx.fillText('POINTS', 152, 194);
+  if (gradeIn > 0) {
+    ctx.globalAlpha = gradeIn;
+    ctx.font = font(13, { italic: true });
+    ctx.fillStyle = INK.creamDim;
+    ctx.fillText(end.next ? `${end.next.short} short of ${'SA'.includes(end.next.grade) ? 'an' : 'a'} ${end.next.grade}` : 'The top grade', 152, 214);
+    ctx.globalAlpha = 1;
+  }
   ctx.font = font(14, { mono: true });
   end.lines.forEach((l, i) => {
     const y = 248 + i * 24;

@@ -2,7 +2,7 @@
 // Checks the sector, the fuel and day accounting, discoveries and their effects, and that
 // every run reaches a scored ending. Run: node tests/expedition-autopilot.test.mjs
 import assert from 'node:assert/strict';
-import { createExpedition, selectTarget, engage, scan, stepExpedition, applyDiscovery, wondersFound, STRANDED_GRACE } from '../game/expedition.js';
+import { createExpedition, selectTarget, engage, scan, stepExpedition, applyDiscovery, wondersFound, STRANDED_GRACE, GRADES } from '../game/expedition.js';
 import { buyRumour, rumourPrice, fitTank, tankPrice } from '../game/station-trade.js';
 import { listenForEcho, ECHO_SPREAD } from '../game/scanner.js';
 import { createCaptain, runCaptain } from '../game/autopilot-captain.js';
@@ -261,6 +261,8 @@ for (const seed of [1, 2, 3, 4, 5, 6]) {
   check(exp.found.length >= 4, `seed ${seed}: found ${exp.found.length} discoveries`);
   check(exp.track.length > 20, `seed ${seed}: route recorded`);
   check(exp.ending.score === exp.ending.lines.reduce((s, l) => s + l.value, 0), `seed ${seed}: score adds up`);
+  const { next, grade, score } = exp.ending;
+  check(grade === 'S' ? next === null : next.short > 0 && next.short === GRADES.find((g) => g.grade === next.grade).min - score, `seed ${seed}: the next grade is ${next?.short} points off`);
   check(new Set(exp.found.map((f) => f.id)).size === exp.found.length, `seed ${seed}: no discovery counted twice`);
   results.push(`seed ${seed}: ${exp.ending.reason.padEnd(8)} day ${L.day.toFixed(1).padStart(4)}  finds ${String(exp.found.length).padStart(2)}/24  wonders ${wondersFound(exp)}  fuel burned ${Math.round(L.fuelBurned)}  hull lost ${Math.round(L.hullLost)}  score ${exp.ending.score} (${exp.ending.grade})`);
 }
