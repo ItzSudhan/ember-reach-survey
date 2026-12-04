@@ -355,7 +355,19 @@ function drawSites(ctx, surface, rover, time, now) {
     ctx.shadowColor = 'rgba(0,0,0,0.9)';
     ctx.shadowBlur = 4;
     const label = site.done ? (site.kind === 'discovery' ? `✓ ${discoveryById(site.discoveryId).name}` : `✓ ${site.label}`) : site.kind === 'discovery' ? '▼ SURFACE SIGNAL ?' : site.label;
-    ctx.fillText(label, site.x, site.y - (site.done && site.kind === 'discovery' ? 62 : 40));
+    const ly = site.y - (site.done && site.kind === 'discovery' ? 62 : 40);
+    if (site.done && site.kind === 'discovery') {
+      // A find's name on a dark slip, so it reads over the ground and the ring of its taking.
+      const w = ctx.measureText(label).width + 16;
+      ctx.save();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(6,10,21,0.62)';
+      ctx.beginPath();
+      ctx.roundRect(site.x - w / 2, ly - 16, w, 22, 6);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.fillText(label, site.x, ly);
     if (!site.done) {
       const cost = Math.hypot(site.x - rover.x, site.y - rover.y) * BATTERY_PER_UNIT;
       ctx.font = font(12, { bold: true, mono: true });
