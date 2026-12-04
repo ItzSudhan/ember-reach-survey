@@ -641,6 +641,19 @@ function drawRoute(ctx, expedition, camera, tag) {
  * lies. Sonar ripples run outward through the wedge; a strong echo (a wonder) is drawn bolder.
  */
 function drawEchoes(ctx, expedition, camera, time) {
+  if (expedition.echoes.length === 0) return;
+  // World names are drawn later, on top: an echo's label keeps clear of where they will go.
+  const names = [];
+  ctx.save();
+  ctx.font = font(13, { italic: true });
+  for (const b of expedition.sector.bodies) {
+    if (!b.charted && b.kind !== 'star' && b.kind !== 'pulsar') continue;
+    const p = worldToScreen(camera, b.x, b.y);
+    const r = bodyScreenRadius(b, camera.zoom);
+    if (p.x < 300 || p.x > 980 || p.y < 60 || p.y > 760) continue;
+    names.push({ x0: p.x - r, y0: p.y - r - 2, x1: p.x + r + 12 + ctx.measureText(b.name).width, y1: p.y + r + 20 });
+  }
+  ctx.restore();
   for (const e of expedition.echoes) {
     const o = worldToScreen(camera, e.x, e.y);
     // A new echo runs out from the world that heard it, then settles into its wedge.
@@ -683,11 +696,17 @@ function drawEchoes(ctx, expedition, camera, time) {
     const text = `${e.strong ? 'STRONG ECHO · A WONDER' : 'FAINT ECHO'}  ~${Math.round(e.dist / 10) * 10}`;
     ctx.font = font(11, { bold: true });
     const w = ctx.measureText(text).width + 10;
-    for (const r of [(r0 + r1) / 2, r0, r1]) {
-      const x = o.x + dx * r;
-      const y = o.y + dy * r;
+    // Anywhere inside the wedge will do: middle first, then toward its ends and sides.
+    const spots = [];
+    for (const rf of [0.5, 0.3, 0.7, 0.1, 0.9]) for (const af of [0, -0.6, 0.6]) spots.push([r0 + (r1 - r0) * rf, e.angle + af * ECHO_SPREAD]);
+    // Failing that, just past either end of the wedge, on its bearing.
+    spots.push([r1 + 14, e.angle], [Math.max(20, r0 - 14), e.angle], [r1 + 30, e.angle]);
+    for (const [r, a] of spots) {
+      const x = o.x + Math.cos(a) * r;
+      const y = o.y + Math.sin(a) * r;
       if (x - w / 2 < 316 || x + w / 2 > 966 || y < 82 || y > 740) continue;
       if (overlapsBlock(x - w / 2, y - 8, x + w / 2, y + 8)) continue;
+      if (names.some((n) => x - w / 2 < n.x1 && x + w / 2 > n.x0 && y - 8 < n.y1 && y + 8 > n.y0)) continue;
       labelBlocks.push({ x0: x - w / 2, y0: y - 8, x1: x + w / 2, y1: y + 8 });
       ctx.fillStyle = 'rgba(6,20,24,0.8)';
       ctx.fillRect(x - w / 2, y - 8, w, 16);
