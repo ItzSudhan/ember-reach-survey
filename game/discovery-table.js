@@ -1,6 +1,7 @@
 // The 24 discoveries hidden in every Ember Reach sector: their names, rarity, survey value,
 // where they are found (an orbital scan or a rover site on the surface) and what each one
-// changes about the next move. Rarer finds sit further from Beacon Hollow.
+// changes about the next move. Rarer finds sit further from Beacon Hollow. The wonders that pay
+// only in survey data carry a lead instead (effect.lead): a bearing to the next unread wonder.
 
 export const RARITY = {
   common: { label: 'COMMON', color: '#c9c2a8', wonder: false, rank: 0 },
