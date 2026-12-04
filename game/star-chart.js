@@ -841,12 +841,15 @@ export function drawSectorPlate(ctx, expedition, rect, time, { detail = false, r
   ctx.globalAlpha = expedition.veilOpen ? 0.5 : 0.95;
   ctx.drawImage(tex.canvas, vp.x, vp.y, tex.canvas.width * tex.scale * s, tex.canvas.height * tex.scale * s);
   ctx.globalAlpha = 1;
+  const labels = [];
   for (const h of sector.hazards) {
     const p = P(h.x, h.y);
     ctx.fillStyle = h.kind === 'storm' ? 'rgba(127,230,255,0.22)' : 'rgba(200,190,170,0.2)';
     ctx.beginPath();
     ctx.arc(p.x, p.y, h.r * s, 0, Math.PI * 2);
     ctx.fill();
+    // Hazards are named last of all, centred on their cloud, wherever room is left.
+    if (detail) labels.push({ x: p.x, y: p.y, text: h.kind === 'storm' ? 'ION STORM' : 'DEBRIS', font: font(10, { bold: true }), color: h.kind === 'storm' ? 'rgba(127,230,255,0.75)' : 'rgba(220,210,190,0.7)', rank: 0, centred: true });
   }
   ctx.strokeStyle = 'rgba(224,187,108,0.18)';
   ctx.lineWidth = 1;
@@ -897,10 +900,32 @@ export function drawSectorPlate(ctx, expedition, rect, time, { detail = false, r
       ctx.stroke();
     }
     if (detail && (stellar || b.kind === 'station' || found)) {
-      ctx.font = font(11, { italic: !stellar, bold: b.kind === 'station' });
-      ctx.fillStyle = found ? RARITY[d.rarity].color : stellar ? (b.scanned ? INK.cream : 'rgba(243,231,200,0.45)') : INK.gold;
+      labels.push({
+        x: p.x,
+        y: p.y,
+        text: found ? d.name : stellar && !b.scanned ? `${b.name}  ?` : b.name,
+        font: font(11, { italic: !stellar, bold: b.kind === 'station' }),
+        color: found ? RARITY[d.rarity].color : stellar ? (b.scanned ? INK.cream : 'rgba(243,231,200,0.45)') : INK.gold,
+        rank: found ? 10 + RARITY[d.rarity].rank : b.kind === 'station' ? 5 : b.scanned ? 2 : 1,
+      });
+    }
+  }
+  // Names go on after every mark, the finds first, each beside its mark where it covers no other.
+  labels.sort((a, b) => b.rank - a.rank);
+  const placed = [];
+  for (const l of labels) {
+    ctx.font = l.font;
+    const w = ctx.measureText(l.text).width;
+    const spots = l.centred ? [[-w / 2, 4], [-w / 2, -8], [-w / 2, 16]] : [[9, 4], [-9 - w, 4], [-w / 2, -10], [-w / 2, 17]];
+    for (const [dx, dy] of spots) {
+      const box = { x0: l.x + dx - 2, y0: l.y + dy - 10, x1: l.x + dx + w + 2, y1: l.y + dy + 3 };
+      if (box.x0 < rect.x || box.x1 > rect.x + rect.w) continue;
+      if (placed.some((o) => box.x0 < o.x1 && box.x1 > o.x0 && box.y0 < o.y1 && box.y1 > o.y0)) continue;
+      placed.push(box);
+      ctx.fillStyle = l.color;
       ctx.textAlign = 'left';
-      ctx.fillText(found ? d.name : stellar && !b.scanned ? `${b.name}  ?` : b.name, p.x + 9, p.y + 4);
+      ctx.fillText(l.text, l.x + dx, l.y + dy);
+      break;
     }
   }
   if (route && expedition.track.length > 1) {
