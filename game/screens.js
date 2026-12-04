@@ -420,14 +420,21 @@ function gainTag(gain) {
 }
 
 /**
- * The finds that changed the voyage (fuel, hull, range, the Veil, the chart) in day order,
+ * The finds that changed the voyage (fuel, hull, range, the Veil, the chart, a lead the survey
+ * ran down to its wonder) in day order,
  * with the day the contract was met and the sum of what the finds paid back.
  * Returns false when no find changed anything, so the caller shows the log instead.
  */
 function drawTurningPoints(ctx, expedition, x, y, w, h) {
+  // A lead counts when the survey went on to find the wonder it pointed at.
+  const ranDown = (lead) => {
+    const host = lead && expedition.sector.bodies.find((b) => b.id === lead.hostId);
+    return host && expedition.found.some((f) => f.id === host.discoveryId);
+  };
+  const tagOf = (gain) => [gainTag(gain), ranDown(gain.lead) && `LEAD ${gain.lead.bearing} → FOUND`].filter(Boolean).join(' · ');
   const rows = expedition.found
-    .filter((f) => f.gain && gainTag(f.gain))
-    .map((f) => ({ day: f.day, d: discoveryById(f.id), tag: gainTag(f.gain) }));
+    .filter((f) => f.gain && tagOf(f.gain))
+    .map((f) => ({ day: f.day, d: discoveryById(f.id), tag: tagOf(f.gain) }));
   if (rows.length === 0) return false;
   const met = expedition.log.entries.find((e) => e.text.startsWith('Contract met'));
   if (met) rows.push({ day: met.day + 0.01, contract: true, tag: `${CONTRACT_WONDERS} OF ${CONTRACT_WONDERS}` });
@@ -437,9 +444,10 @@ function drawTurningPoints(ctx, expedition, x, y, w, h) {
 
   drawPanel(ctx, x, y, w, h, 'FINDS THAT CHANGED THE ROUTE');
   ctx.save();
-  const shown = rows.slice(0, 7);
+  const shown = rows.slice(0, 9);
+  const step = Math.min(25, (h - 70) / Math.max(1, shown.length - 1));
   shown.forEach((r, i) => {
-    const ry = y + 34 + i * 25;
+    const ry = y + 34 + i * step;
     ctx.font = font(11, { bold: true, mono: true });
     ctx.fillStyle = INK.goldDim;
     ctx.fillText(`D${String(Math.floor(r.day)).padStart(2, '0')}`, x + 14, ry);
