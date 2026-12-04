@@ -6,7 +6,7 @@ import { drawSectorPlate, worldToScreen, calloutBox, VIEW_W, VIEW_H } from './st
 import { INK, font, drawPanel, wrapText, drawGauge } from './palette.js';
 import { RARITY, discoveryById, DISCOVERY_COUNT, CONTRACT_WONDERS } from './discovery-table.js';
 import { DRIVE_MODES, homeLegAfter } from './route-planner.js';
-import { wondersFound, routeHome } from './expedition.js';
+import { wondersFound, routeHome, rumourPrice } from './expedition.js';
 import { scanRanges } from './scanner.js';
 import { drawBody } from './planet-painter.js';
 
@@ -340,6 +340,21 @@ function drawPrompt(ctx, expedition) {
   const prompt = contextPrompt(expedition);
   if (!prompt) return;
   ctx.save();
+  // Docked, a second line offers a rumour: credits for knowing where a wonder lies.
+  if (expedition.docked && !expedition.hazardNow) {
+    const price = rumourPrice(expedition);
+    const afford = expedition.ledger.credits >= price;
+    const offer = `[B] BUY A RUMOUR ${price}₡: AN ECHO TOWARD THE NEAREST UNREAD WONDER`;
+    ctx.font = font(12, { bold: true });
+    const ow = ctx.measureText(offer).width + 20;
+    const oy = LAYOUT.strip - 62;
+    ctx.fillStyle = 'rgba(6,10,21,0.85)';
+    ctx.fillRect(VIEW_W / 2 - ow / 2, oy, ow, 20);
+    ctx.fillStyle = afford ? INK.scan : 'rgba(95,240,210,0.45)';
+    ctx.textAlign = 'center';
+    ctx.fillText(offer, VIEW_W / 2, oy + 14);
+    ctx.textAlign = 'left';
+  }
   ctx.font = font(15, { bold: true });
   const w = ctx.measureText(prompt.text).width + 30;
   const x = VIEW_W / 2 - w / 2;

@@ -2,7 +2,7 @@
 // Checks the sector, the fuel and day accounting, discoveries and their effects, and that
 // every run reaches a scored ending. Run: node tests/expedition-autopilot.test.mjs
 import assert from 'node:assert/strict';
-import { createExpedition, selectTarget, engage, scan, stepExpedition, applyDiscovery, wondersFound } from '../game/expedition.js';
+import { createExpedition, selectTarget, engage, scan, stepExpedition, applyDiscovery, wondersFound, buyRumour, rumourPrice } from '../game/expedition.js';
 import { listenForEcho, ECHO_SPREAD } from '../game/scanner.js';
 import { createCaptain, runCaptain } from '../game/autopilot-captain.js';
 import { DISCOVERIES, discoveryById } from '../game/discovery-table.js';
@@ -136,6 +136,28 @@ for (const seed of [1, 2, 3, 7, 42, 'reach']) {
   scan(f);
   for (let t = 0; t < 1.5; t += 1 / 30) stepExpedition(f, 1 / 30, { thrust: false, retro: false, left: false, right: false });
   check(!f.echoes.some((x) => x.hostId === h2.id), 'reading the world the echo points at answers it');
+}
+
+// 3e. A docked LARK can buy a rumour: an echo toward the nearest unread wonder, dearer each time.
+{
+  const e = createExpedition(12);
+  e.ledger.credits = 200;
+  check(e.docked?.home, 'starts docked at home');
+  check(rumourPrice(e) === 50, 'first rumour costs 50');
+  check(buyRumour(e), 'a rumour is bought');
+  const r = e.echoes[0];
+  const host = e.sector.bodies.find((b) => b.id === r.hostId);
+  const wonders = e.sector.bodies.filter((b) => b.discoveryId && ['rare', 'legendary'].includes(discoveryById(b.discoveryId).rarity));
+  const home = e.docked;
+  const nearest = wonders.sort((a, b) => Math.hypot(a.x - home.x, a.y - home.y) - Math.hypot(b.x - home.x, b.y - home.y))[0];
+  check(r.rumour && r.strong && host === nearest, 'it points at the nearest wonder');
+  check(e.ledger.credits === 150 && rumourPrice(e) === 80, 'credits paid, and the next costs more');
+  check(buyRumour(e) && e.echoes[1].hostId !== r.hostId, 'a second rumour names another wonder');
+  e.ledger.credits = 10;
+  check(!buyRumour(e) && e.echoes.length === 2, 'no rumour without the credits');
+  e.docked = null;
+  e.ledger.credits = 500;
+  check(!buyRumour(e), 'rumours are sold only at a station');
 }
 
 // 3c. The planner prices the leg home from the end of a course against the tank left there.

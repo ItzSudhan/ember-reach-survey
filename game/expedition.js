@@ -38,6 +38,7 @@ export function createExpedition(seed) {
     found: [],
     readout: null,
     echoes: [],
+    rumours: 0,
     callout: null,
     calloutQueue: [],
     docked: home,
@@ -141,6 +142,42 @@ export function refuelAndRepair(expedition) {
   passDays(ledger, 0.5, `Refit at ${station.name}`);
   writeLog(expedition.log, ledger.day, `Refit at ${station.name}: +${Math.round(bought)} fuel, +${Math.round(fixed)} hull.`, 'fuel');
   expedition.events.push({ type: 'refuel' });
+  return true;
+}
+
+// A station's rumour: credits spent on knowing where to go instead of on fuel to get there.
+export const RUMOUR_BASE_PRICE = 50;
+export const RUMOUR_PRICE_STEP = 30;
+
+export function rumourPrice(expedition) {
+  return RUMOUR_BASE_PRICE + RUMOUR_PRICE_STEP * expedition.rumours;
+}
+
+/**
+ * Buys a rumour at a docked station: an echo toward the nearest wonder not yet read, from
+ * anywhere in the sector. Each one costs more than the last. Returns true when bought.
+ */
+export function buyRumour(expedition) {
+  const station = expedition.docked;
+  if (!station || expedition.mode !== 'flight') return false;
+  const { ledger } = expedition;
+  const price = rumourPrice(expedition);
+  const echo = listenForEcho(expedition, station, null, { reach: Infinity, wondersOnly: true });
+  if (!echo) {
+    writeLog(expedition.log, ledger.day, `No rumours left at ${station.name}: every wonder is read or heard.`, 'info');
+    return false;
+  }
+  if (!spendCredits(ledger, price, `Rumour at ${station.name}`)) {
+    writeLog(expedition.log, ledger.day, `A rumour costs ${price}₡ at ${station.name}; we hold ${Math.floor(ledger.credits)}₡.`, 'warn');
+    return false;
+  }
+  expedition.rumours += 1;
+  echo.born = expedition.time;
+  echo.rumour = true;
+  expedition.echoes.push(echo);
+  if (expedition.echoes.length > MAX_ECHOES) expedition.echoes.shift();
+  writeLog(expedition.log, ledger.day, `Rumour bought at ${station.name} for ${price}₡: a wonder ~${Math.round(echo.dist / 50) * 50} out to the ${echo.bearing}.`, 'info');
+  expedition.events.push({ type: 'echo', strong: true });
   return true;
 }
 
@@ -302,7 +339,7 @@ function deepScan(expedition, body, pulse = null) {
   }
 }
 
-const MAX_ECHOES = 5;
+const MAX_ECHOES = 6;
 
 // ---- the step -----------------------------------------------------------------------------
 

@@ -693,7 +693,7 @@ function drawEchoes(ctx, expedition, camera, time) {
     ctx.lineTo(o.x + dx * r0, o.y + dy * r0);
     ctx.stroke();
     ctx.setLineDash([]);
-    const text = `${e.strong ? 'STRONG ECHO · A WONDER' : 'FAINT ECHO'}  ~${Math.round(e.dist / 10) * 10}`;
+    const text = e.rumour ? 'RUMOUR · A WONDER HERE ?' : `${e.strong ? 'STRONG ECHO · A WONDER' : 'FAINT ECHO'}  ~${Math.round(e.dist / 10) * 10}`;
     ctx.font = font(11, { bold: true });
     const w = ctx.measureText(text).width + 10;
     // Anywhere inside the wedge will do: middle first, then toward its ends and sides.

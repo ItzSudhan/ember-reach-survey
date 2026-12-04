@@ -17,6 +17,8 @@ try {
   await page.key('Enter');
   await chrome.sleep(400);
   assert.ok((await page.evaluate('document.title')).includes('Atlas'), 'page title');
+  // Docked at home: ask for a rumour (40 credits is not enough for one; the log says so).
+  await page.key('KeyB');
   step('cast off');
   // Click the planet nearest the middle of the chart to plot a course, then engage.
   await page.click(640, 300);

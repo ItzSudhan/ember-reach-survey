@@ -57,15 +57,16 @@ export function stepPulses(expedition, dt, onTouch) {
  * to a third of the wedge and the distance by up to 8%, both fixed per pair of worlds. It says
  * whether the signal is strong (a wonder) or faint. Returns null when nothing is heard.
  */
-export function listenForEcho(expedition, body, pulse = null) {
+export function listenForEcho(expedition, body, pulse = null, { reach = ECHO_REACH, wondersOnly = false } = {}) {
   const heard = new Set(expedition.echoes.map((e) => e.hostId));
   const found = new Set(expedition.found.map((f) => f.id));
   // Worlds this same pulse is about to read need no echo.
   const readNow = (b) => pulse && Math.hypot(b.x - pulse.x, b.y - pulse.y) - b.radius <= pulse.deepR;
   let host = null;
-  let best = ECHO_REACH;
+  let best = reach;
   for (const b of expedition.sector.bodies) {
     if (!b.discoveryId || b.scanned || b === body || heard.has(b.id) || found.has(b.discoveryId) || readNow(b)) continue;
+    if (wondersOnly && !isWonder(discoveryById(b.discoveryId))) continue;
     const d = Math.hypot(b.x - body.x, b.y - body.y);
     if (d < best) {
       host = b;
