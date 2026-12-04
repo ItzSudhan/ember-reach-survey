@@ -7,7 +7,7 @@ export const ROVER_SPEED = 150;
 export const ROVER_TURN = 3;
 export const BATTERY_PER_UNIT = 0.034;
 export const SITE_RADIUS = 34;
-const RIGHT_CARDS = 330;
+const RIGHT_CARDS = 342;
 const BOTTOM_STRIP = 50;
 
 export function createRover(surface) {
