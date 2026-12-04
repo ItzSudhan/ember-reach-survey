@@ -8,7 +8,7 @@ import { worldToScreen, VIEW_W, VIEW_H } from './chart-camera.js';
 import { INK, font, drawPanel, wrapText, drawGauge } from './palette.js';
 import { RARITY, discoveryById, DISCOVERY_COUNT, CONTRACT_WONDERS } from './discovery-table.js';
 import { DRIVE_MODES, homeLegAfter, reRouting } from './route-planner.js';
-import { wondersFound, routeHome, STRANDED_GRACE, LANDING_FUEL } from './expedition.js';
+import { wondersFound, routeHome, nearestFuel, STRANDED_GRACE, LANDING_FUEL } from './expedition.js';
 import { rumourPrice, tankPrice, TANK_STEP } from './station-trade.js';
 import { scanRanges } from './scanner.js';
 import { drawBody } from './planet-painter.js';
@@ -151,15 +151,26 @@ function drawLedgerPanel(ctx, expedition, x, y, w, h) {
     homeLine('burn', y + 46);
     homeLine('drift', y + 63);
   }
+  // Home out of reach on the fuel aboard: where the tank can still be filled, if anywhere.
+  let top = y + 73;
+  if (!expedition.docked?.home && !home.burn.reachable && !home.drift.reachable) {
+    const fuel = nearestFuel(expedition);
+    ctx.font = font(12, { bold: true });
+    ctx.fillStyle = fuel ? INK.gold : INK.warn;
+    let line = fuel ? `REFUEL FIRST: ${fuel.station.name.toUpperCase()}  −${Math.ceil(fuel.plan.fuel)} FUEL` : 'NO STATION IN REACH: SKIM A GIANT OR MINE ICE';
+    if (fuel && ctx.measureText(line).width > w - 28) line = line.slice(0, -5);
+    ctx.fillText(line, x + 14, y + 83);
+    top += 17;
+  }
   ctx.strokeStyle = INK.goldFaint;
   ctx.beginPath();
-  ctx.moveTo(x + 12, y + 73);
-  ctx.lineTo(x + w - 12, y + 73);
+  ctx.moveTo(x + 12, top);
+  ctx.lineTo(x + w - 12, top);
   ctx.stroke();
-  const rows = ledger.entries.filter((e) => e.kind !== 'day' && Math.abs(e.amount) >= 0.5).slice(-Math.floor((h - 88) / 17));
+  const rows = ledger.entries.filter((e) => e.kind !== 'day' && Math.abs(e.amount) >= 0.5).slice(-Math.floor((h - 15 - (top - y)) / 17));
   ctx.font = font(12, { mono: true });
   rows.forEach((e, i) => {
-    const yy = y + 92 + i * 17;
+    const yy = top + 19 + i * 17;
     const unit = e.kind === 'fuel' ? 'fuel' : e.kind === 'hull' ? 'hull' : '₡';
     const sign = e.amount >= 0 ? '+' : '−';
     ctx.fillStyle = e.amount >= 0 ? INK.good : e.kind === 'hull' ? INK.warn : INK.burn;

@@ -2,7 +2,7 @@
 // Checks the sector, the fuel and day accounting, discoveries and their effects, and that
 // every run reaches a scored ending. Run: node tests/expedition-autopilot.test.mjs
 import assert from 'node:assert/strict';
-import { createExpedition, selectTarget, queueStop, dropLastStop, engage, scan, stepExpedition, applyDiscovery, wondersFound, STRANDED_GRACE, GRADES } from '../game/expedition.js';
+import { createExpedition, nearestFuel, selectTarget, queueStop, dropLastStop, engage, scan, stepExpedition, applyDiscovery, wondersFound, STRANDED_GRACE, GRADES } from '../game/expedition.js';
 import { buyRumour, rumourPrice, fitTank, tankPrice } from '../game/station-trade.js';
 import { listenForEcho, ECHO_SPREAD } from '../game/scanner.js';
 import { createCaptain, runCaptain } from '../game/autopilot-captain.js';
@@ -301,6 +301,18 @@ for (const seed of [1, 2, 3, 7, 42, 'reach']) {
   selectTarget(e, { body: near[2] });
   engage(e);
   check(e.course.plan.target.body === near[2] && !reRouting(e), 'SPACE re-routes to the new pick');
+}
+
+// 3j. With home out of reach, the ledger names the trade station the tank can still reach on the
+// least fuel, or none when the tank is too low for any.
+{
+  const e = createExpedition(12);
+  const stations = e.sector.bodies.filter((b) => b.kind === 'station' && !b.home);
+  const pick = nearestFuel(e);
+  const cheapest = Math.min(...stations.map((s) => planRoute(e, { body: s }, 'drift').fuel));
+  check(pick && !pick.station.home && Math.abs(pick.plan.fuel - cheapest) < 1e-9, 'the cheapest station to reach by DRIFT is named');
+  e.ledger.fuel = 1;
+  check(nearestFuel(e) === null, 'and none when the tank cannot reach any');
 }
 
 // 3c. The planner prices the leg home from the end of a course against the tank left there.

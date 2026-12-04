@@ -84,6 +84,17 @@ export function routeHome(expedition) {
   return { burn: planRoute(expedition, target, 'burn'), drift: planRoute(expedition, target, 'drift') };
 }
 
+/** The trade station the tank can reach on the least fuel (by DRIFT), with that plan, or null. */
+export function nearestFuel(expedition) {
+  let best = null;
+  for (const b of expedition.sector.bodies) {
+    if (b.kind !== 'station' || b.home || !b.charted || expedition.docked === b) continue;
+    const plan = planRoute(expedition, { body: b }, 'drift');
+    if (plan.reachable && (!best || plan.fuel < best.plan.fuel)) best = { station: b, plan };
+  }
+  return best;
+}
+
 // ---- player actions -----------------------------------------------------------------------
 
 /** Points the planner at a body or a spot on the chart and prices both drive modes. A new target drops any voyage. */
