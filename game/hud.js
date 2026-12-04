@@ -214,13 +214,16 @@ function drawRouteCard(ctx, expedition, x, y, w, h) {
       const v = expedition.voyage?.[course.mode];
       ctx.fillStyle = v && v.reachable && !v.late ? INK.cream : INK.warn;
       const more = expedition.stops.length > 1 ? `  +${expedition.stops.length - 1} MORE` : '';
-      ctx.fillText(`THEN ${(next.body ? next.body.name : 'A POINT').toUpperCase()}${more}`, x + 14, y + 140);
+      ctx.fillText(`THEN ${(next.body ? next.body.name : next.name ?? 'A POINT').toUpperCase()}${more}`, x + 14, y + 137);
       ctx.fillStyle = INK.goldDim;
-      ctx.fillText(v ? `VOYAGE ENDS DAY ${Math.floor(v.endDay)}  ·  TANK ${Math.max(0, Math.round(v.fuelLeft))}` : '', x + 14, y + 157);
+      ctx.fillText(v ? `VOYAGE ENDS DAY ${Math.floor(v.endDay)}  ·  TANK ${Math.max(0, Math.round(v.fuelLeft))}` : '', x + 14, y + 153);
     } else {
       ctx.fillStyle = INK.goldDim;
       ctx.fillText('ANY THRUST KEY TAKES THE HELM', x + 14, y + 145);
     }
+    // Holding T hurries the clock along the course.
+    ctx.fillStyle = expedition.hurry ? INK.gold : INK.goldDim;
+    ctx.fillText(expedition.hurry ? '▶▶ HURRYING  ·  CLOCK ×4' : 'HOLD [T] TO HURRY THE CLOCK', x + 14, y + (next ? 168 : 162));
     ctx.restore();
     return;
   }

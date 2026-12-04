@@ -43,6 +43,10 @@ export function createInput(canvas, frame) {
         right: held.has('KeyD') || held.has('ArrowRight'),
       };
     },
+    /** Whether T is held (under way, the clock then runs faster). */
+    hurryHeld() {
+      return held.has('KeyT');
+    },
     /** Whether either SHIFT key is down (a click then adds a voyage stop). */
     shiftHeld() {
       return held.has('ShiftLeft') || held.has('ShiftRight');

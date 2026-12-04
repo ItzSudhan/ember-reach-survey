@@ -350,6 +350,7 @@ function cameraFocus(exp) {
 // The results open over RESULT_REVEAL_SECONDS: lines tick in, the points count up, then the
 // grade lands (at GRADE_LANDS of the way, matching drawResults).
 const RESULT_REVEAL_SECONDS = 1.8;
+const HURRY = 4;
 const GRADE_LANDS = 0.72;
 
 function resultReveal() {
@@ -386,11 +387,16 @@ function update(dt) {
     sound.engine(0); // the hum stops with the clock
     return;
   }
-  stepExpedition(exp, dt, input.controls());
+  // Holding T on a plotted course runs the clock HURRY times as fast, in as many whole steps, so
+  // nothing on the way (a hazard, an arrival, a find) is skipped over.
+  const controls = input.controls();
+  exp.hurry = exp.mode === 'flight' && Boolean(exp.course) && input.hurryHeld();
+  const steps = exp.hurry ? HURRY : 1;
+  for (let i = 0; i < steps && !exp.ending; i++) stepExpedition(exp, dt, controls);
   for (const ev of exp.events) sound.play(ev);
   exp.events.length = 0;
   sound.engine(exp.mode === 'flight' ? exp.ship.flame : 0);
-  if (exp.mode === 'flight') followShip(game.camera, exp.ship, dt, cameraFocus(exp));
+  if (exp.mode === 'flight') followShip(game.camera, exp.ship, dt * steps, cameraFocus(exp));
   const hurting = exp.mode === 'flight' && exp.hazardNow;
   game.strain = hurting ? Math.min(1, game.strain + dt * 4) : Math.max(0, game.strain - dt * 2.5);
   if (exp.ending) {
