@@ -394,6 +394,9 @@ function drawBodies(ctx, expedition, camera, time, labelled) {
     shown.push({ b, p, r, stellar });
   }
   if (!labelled) return;
+  // Stars' and stations' names first (two lines, and they never move aside), then the worlds'.
+  const firm = (s) => (s.stellar || s.b.kind === 'station' ? 0 : 1);
+  shown.sort((a, c) => firm(a) - firm(c));
   for (const { b, p, r, stellar } of shown) {
     ctx.save();
     ctx.font = font(b.kind === 'station' ? 15 : stellar ? 15 : 13, { italic: !stellar && b.kind !== 'station', bold: stellar || b.kind === 'station' });
@@ -410,14 +413,17 @@ function drawBodies(ctx, expedition, camera, time, labelled) {
     // cover no other world there.
     const fx0 = p.x - r - 8 - bw;
     const fy = p.y + (stellar ? r + 18 : 4);
-    const coversDisc = (x0, x1, y = fy) => discs.some((d) => d.b !== b && x0 < d.x + d.r && x1 > d.x - d.r && y - 13 < d.y + d.r && y + 4 > d.y - d.r);
+    // ...or across a name already set (its second line too).
+    const tall = jobHere ? 32 : second ? 18 : 4;
+    const blocked = (x0, x1, y = fy) => discs.some((d) => d.b !== b && x0 < d.x + d.r && x1 > d.x - d.r && y - 13 < d.y + d.r && y + 4 > d.y - d.r)
+      || hitsAny(nameBlocks, x0, y - 13, x1, y + tall);
     const inOpen = p.x > OPEN_CHART.x0 && p.x < OPEN_CHART.x1;
-    const crowded = p.x + r + 8 + bw > OPEN_CHART.x1 || coversDisc(p.x + r + 8, p.x + r + 8 + nw);
-    const flip = !shipHere && inOpen && crowded && fx0 > OPEN_CHART.x0 && !coversDisc(fx0, p.x - r - 8);
+    const crowded = p.x + r + 8 + bw > OPEN_CHART.x1 || blocked(p.x + r + 8, p.x + r + 8 + bw);
+    const flip = !shipHere && inOpen && crowded && fx0 > OPEN_CHART.x0 && !blocked(fx0, p.x - r - 8);
     // Hemmed in on both sides, a plain world's name goes centred underneath it when that is clear.
     // (Nudged back inside the open chart, so long as it still sits under the world.)
     const ux = Math.min(Math.max(p.x, OPEN_CHART.x0 + nw / 2 + 4), OPEN_CHART.x1 - nw / 2 - 4);
-    const uy = [p.y + r + 15, p.y + r + 26].find((y) => !coversDisc(ux - nw / 2, ux + nw / 2, y));
+    const uy = [p.y + r + 15, p.y + r + 26].find((y) => !blocked(ux - nw / 2, ux + nw / 2, y));
     const under = !shipHere && !flip && !second && inOpen && crowded && Math.abs(ux - p.x) < nw / 2 - 6 && uy !== undefined;
     ctx.textAlign = shipHere || under ? 'center' : flip ? 'right' : 'left';
     ctx.shadowColor = 'rgba(0,0,0,0.9)';
