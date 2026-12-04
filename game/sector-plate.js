@@ -5,7 +5,7 @@
 import { hexAlpha } from './planet-painter.js';
 import { INK, font } from './palette.js';
 import { TIER_BANDS } from './sector-generator.js';
-import { rangeFor } from './route-planner.js';
+import { rangeFor, reRouting } from './route-planner.js';
 import { discoveryById, RARITY } from './discovery-table.js';
 import { ECHO_SPREAD } from './scanner.js';
 import { veilTexture } from './star-chart.js';
@@ -226,8 +226,23 @@ export function drawSectorPlate(ctx, expedition, rect, time, { detail = false, r
   if (!expedition.ending) {
     const sp = P(ship.x, ship.y);
     // The course plotted or flown right now, dashed in its drive's colour to a ringed end.
-    const plan = expedition.course?.plan ?? expedition.plan?.[expedition.driveMode];
+    // (A new pick made under way shows in place of the course it would replace.)
+    const course = reRouting(expedition) ? null : expedition.course;
+    const plan = course?.plan ?? expedition.plan?.[expedition.driveMode];
     const aim = plan?.aim;
+    if (expedition.course && !course) {
+      // The course still flown, faint, under the pick that would replace it.
+      const was = expedition.course.plan;
+      const ep = P(was.aim.x, was.aim.y);
+      ctx.strokeStyle = hexAlpha(was.mode === 'burn' ? INK.burn : INK.drift, 0.4);
+      ctx.lineWidth = detail ? 1.5 : 1;
+      ctx.setLineDash(detail ? [2, 5] : [1, 3]);
+      ctx.beginPath();
+      ctx.moveTo(sp.x, sp.y);
+      ctx.lineTo(ep.x, ep.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     if (aim) {
       const ap = P(aim.x, aim.y);
       const color = plan.mode === 'burn' ? INK.burn : INK.drift;
@@ -246,7 +261,7 @@ export function drawSectorPlate(ctx, expedition, rect, time, { detail = false, r
       const voyage = expedition.voyage?.[plan.mode];
       if (voyage) {
         let from = ap;
-        (expedition.course ? voyage.legs : voyage.legs.slice(1)).forEach((leg, i) => {
+        (course ? voyage.legs : voyage.legs.slice(1)).forEach((leg, i) => {
           const lp = P(leg.aim.x, leg.aim.y);
           ctx.strokeStyle = hexAlpha(leg.reachable && !leg.late ? color : INK.warn, 0.8);
           ctx.setLineDash(detail ? [4, 4] : [2, 2]);

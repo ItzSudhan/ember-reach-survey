@@ -13,7 +13,7 @@ import { createInput } from './input.js';
 import { createSoundBoard } from './sound-board.js';
 import { buildShotScene } from './shot-scenes.js';
 import { INK, font } from './palette.js';
-import { planRoute } from './route-planner.js';
+import { planRoute, reRouting, DRIVE_MODES } from './route-planner.js';
 
 const canvas = document.getElementById('atlas');
 const ctx = canvas.getContext('2d');
@@ -167,9 +167,9 @@ function drawPlateHover(exp) {
  */
 function drawHover(exp) {
   const m = input.mouse;
-  if (exp.course || overHud(m)) return;
+  if (overHud(m)) return;
   const hit = bodyAt(m);
-  if (!hit || hit.body === exp.target?.body || exp.docked === hit.body) return;
+  if (!hit || hit.body === exp.target?.body || hit.body === exp.course?.plan.target.body || exp.docked === hit.body) return;
   const b = hit.body;
   const p = hit.marker ?? worldToScreen(game.camera, b.x, b.y);
   drawPriceRing(exp, b, p, hit.marker ? 16 : bodyScreenRadius(b, game.camera.zoom) + 10);
@@ -181,6 +181,12 @@ function voyageEnd(exp, mode) {
   if (v) {
     const last = v.legs[v.legs.length - 1];
     return { x: last.aim.x, y: last.aim.y, day: v.endDay, fuel: v.fuelLeft, hull: exp.ledger.hull - v.hull };
+  }
+  const c = reRouting(exp) ? null : exp.course;
+  if (c) {
+    // Under way: from the end of the course flown, with the fuel the rest of it will leave.
+    const left = exp.ledger.fuel - (c.length - c.travelled) * DRIVE_MODES[c.mode].fuelPerUnit;
+    return { x: c.toX, y: c.toY, day: c.plan.arriveDay, fuel: left, hull: exp.ledger.hull };
   }
   const plan = exp.plan[mode];
   return { x: plan.aim.x, y: plan.aim.y, day: plan.arriveDay, fuel: exp.ledger.fuel - plan.fuel, hull: exp.ledger.hull - plan.hull };
@@ -194,7 +200,7 @@ function drawPriceRing(exp, b, p, r, bounds = { x0: 316, x1: 966, y0: 76, y1: 70
   const m = input.mouse;
   // With SHIFT held the world would be added as the voyage's next stop, so it is priced from
   // where the voyage ends, not from where the LARK is.
-  const asStop = input.shiftHeld() && exp.target && !exp.course;
+  const asStop = input.shiftHeld() && exp.target;
   const burn = planRoute(exp, { body: b }, 'burn', asStop ? voyageEnd(exp, 'burn') : null);
   const drift = planRoute(exp, { body: b }, 'drift', asStop ? voyageEnd(exp, 'drift') : null);
   if (asStop) name = `${name ? `${name} AS ` : ''}STOP ${exp.stops.length + 2}`;

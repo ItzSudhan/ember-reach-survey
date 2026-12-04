@@ -8,7 +8,7 @@ import { drawShip, drawTrail, drawVelocityTick } from './ship-painter.js';
 import { INK, font } from './palette.js';
 import { createRng, createValueNoise } from './seeded-random.js';
 import { TIER_BANDS } from './sector-generator.js';
-import { rangeFor, DRIVE_MODES } from './route-planner.js';
+import { rangeFor, DRIVE_MODES, reRouting } from './route-planner.js';
 import { discoveryById, RARITY } from './discovery-table.js';
 import { scanRanges, ECHO_SPREAD } from './scanner.js';
 import { VIEW_W, VIEW_H, worldToScreen } from './chart-camera.js';
@@ -545,7 +545,7 @@ export function calloutBox(flight) {
 /** The route's cost tag: its lines and where it sits, so ring labels can keep clear of it. */
 function routeTag(ctx, expedition, camera) {
   const plan = expedition.plan?.[expedition.driveMode];
-  if (expedition.course || !plan) return null;
+  if ((expedition.course && !reRouting(expedition)) || !plan) return null;
   const color = plan.mode === 'burn' ? INK.burn : INK.drift;
   const from = worldToScreen(camera, expedition.ship.x, expedition.ship.y);
   const to = worldToScreen(camera, plan.aim.x, plan.aim.y);
@@ -620,13 +620,26 @@ function segmentCrosses({ a, b }, x0, y0, x1, y1) {
 
 /** The priced route: line to the intercept point, a cost tag and the arrival marker. */
 function drawRoute(ctx, expedition, camera, tag) {
-  const course = expedition.course;
+  const turning = reRouting(expedition);
+  const course = turning ? null : expedition.course;
   const plan = course ? course.plan : expedition.plan?.[expedition.driveMode];
   if (!plan) return;
   const color = plan.mode === 'burn' ? INK.burn : INK.drift;
-  const from = course ? worldToScreen(camera, expedition.ship.x, expedition.ship.y) : worldToScreen(camera, expedition.ship.x, expedition.ship.y);
+  const from = worldToScreen(camera, expedition.ship.x, expedition.ship.y);
   const to = worldToScreen(camera, plan.aim.x, plan.aim.y);
   ctx.save();
+  if (turning) {
+    // The course still being flown, faint under the new pick it would give way to.
+    const was = expedition.course.plan;
+    const end = worldToScreen(camera, was.aim.x, was.aim.y);
+    ctx.strokeStyle = hexAlpha(was.mode === 'burn' ? INK.burn : INK.drift, 0.35);
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 8]);
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(end.x, end.y);
+    ctx.stroke();
+  }
   ctx.strokeStyle = plan.reachable ? color : INK.warn;
   ctx.lineWidth = 2.5;
   ctx.setLineDash([10, 6]);
@@ -680,12 +693,13 @@ function drawRoute(ctx, expedition, camera, tag) {
  * ringed and numbered in the order it will be flown, red from the first the tank cannot reach.
  */
 function drawVoyage(ctx, expedition, camera) {
-  const mode = expedition.course?.mode ?? expedition.driveMode;
+  const course = reRouting(expedition) ? null : expedition.course;
+  const mode = course?.mode ?? expedition.driveMode;
   const voyage = expedition.voyage?.[mode];
   if (!voyage) return;
   // Before casting off the first leg is the plotted course itself, drawn by drawRoute.
-  const legs = expedition.course ? voyage.legs : voyage.legs.slice(1);
-  const first = expedition.course ? expedition.course.plan.aim : voyage.legs[0].aim;
+  const legs = course ? voyage.legs : voyage.legs.slice(1);
+  const first = course ? course.plan.aim : voyage.legs[0].aim;
   const color = mode === 'burn' ? INK.burn : INK.drift;
   ctx.save();
   let from = worldToScreen(camera, first.x, first.y);
@@ -854,7 +868,7 @@ export function drawFlightChart(ctx, expedition, camera, time, { markers = false
     labelBlocks.push({ x0: c.x, y0: c.y, x1: c.x + c.w, y1: c.y + c.h });
   }
   if (tag) labelBlocks.push({ x0: tag.x, y0: tag.y, x1: tag.x + tag.w, y1: tag.y + tag.h });
-  const plan = expedition.course ? expedition.course.plan : expedition.plan?.[expedition.driveMode];
+  const plan = expedition.course && !reRouting(expedition) ? expedition.course.plan : expedition.plan?.[expedition.driveMode];
   labelLines = plan ? [{ a: worldToScreen(camera, ship.x, ship.y), b: worldToScreen(camera, plan.aim.x, plan.aim.y) }] : [];
   drawGraticule(ctx, camera, sector);
   drawRegions(ctx, camera, sector);

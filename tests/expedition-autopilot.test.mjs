@@ -7,7 +7,7 @@ import { buyRumour, rumourPrice, fitTank, tankPrice } from '../game/station-trad
 import { listenForEcho, ECHO_SPREAD } from '../game/scanner.js';
 import { createCaptain, runCaptain } from '../game/autopilot-captain.js';
 import { DISCOVERIES, discoveryById } from '../game/discovery-table.js';
-import { planRoute, DRIVE_MODES, rangeFor, homeLegAfter, MAX_STOPS } from '../game/route-planner.js';
+import { planRoute, DRIVE_MODES, rangeFor, homeLegAfter, MAX_STOPS, reRouting } from '../game/route-planner.js';
 
 let checks = 0;
 const check = (cond, msg) => {
@@ -274,6 +274,33 @@ for (const seed of [1, 2, 3, 7, 42, 'reach']) {
   check(e.stops.length === 0 && e.voyage === null && e.target?.body === near[2] && !dropLastStop(e), 'with no stops left the plotted course stays');
   selectTarget(e, { body: near[0] });
   check(e.stops.length === 0 && e.voyage === null, 'a plain click drops the voyage');
+}
+
+// 3i. A new pick made under way is priced from where the LARK is; the course flown keeps its own
+// end until SPACE re-routes, and arriving there leaves the new pick plotted.
+{
+  const idle = { thrust: false, retro: false, left: false, right: false };
+  const e = createExpedition(12);
+  const home = e.sector.home;
+  const near = e.sector.bodies
+    .filter((b) => b.kind !== 'star' && b.kind !== 'pulsar' && b.kind !== 'station')
+    .sort((a, b) => Math.hypot(a.x - home.x, a.y - home.y) - Math.hypot(b.x - home.x, b.y - home.y))
+    .slice(0, 3);
+  selectTarget(e, { body: near[0] });
+  engage(e);
+  for (let i = 0; i < 10; i++) stepExpedition(e, 1 / 30, idle);
+  check(e.course && !reRouting(e), 'under way to the first pick');
+  selectTarget(e, { body: near[1] });
+  check(reRouting(e) && e.plan.burn.target.body === near[1] && e.course.plan.target.body === near[0], 'a pick made under way is a re-route, the course unchanged');
+  let guard = 0;
+  while (e.course && guard++ < 20000) stepExpedition(e, 1 / 30, idle);
+  check(e.log.entries.some((l) => l.text === `Arrived at ${near[0].name}.`), 'arriving names the world the course went to');
+  check(e.target?.body === near[1] && e.plan && e.hold?.bodyId === near[0].id, 'holding off it, with the new pick still plotted');
+  engage(e);
+  for (let i = 0; i < 10; i++) stepExpedition(e, 1 / 30, idle);
+  selectTarget(e, { body: near[2] });
+  engage(e);
+  check(e.course.plan.target.body === near[2] && !reRouting(e), 'SPACE re-routes to the new pick');
 }
 
 // 3c. The planner prices the leg home from the end of a course against the tank left there.

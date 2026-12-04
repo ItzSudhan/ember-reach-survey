@@ -7,7 +7,7 @@ import { drawSectorPlate } from './sector-plate.js';
 import { worldToScreen, VIEW_W, VIEW_H } from './chart-camera.js';
 import { INK, font, drawPanel, wrapText, drawGauge } from './palette.js';
 import { RARITY, discoveryById, DISCOVERY_COUNT, CONTRACT_WONDERS } from './discovery-table.js';
-import { DRIVE_MODES, homeLegAfter } from './route-planner.js';
+import { DRIVE_MODES, homeLegAfter, reRouting } from './route-planner.js';
 import { wondersFound, routeHome, STRANDED_GRACE, LANDING_FUEL } from './expedition.js';
 import { rumourPrice, tankPrice, TANK_STEP } from './station-trade.js';
 import { scanRanges } from './scanner.js';
@@ -175,7 +175,8 @@ function drawLedgerPanel(ctx, expedition, x, y, w, h) {
 function drawRouteCard(ctx, expedition, x, y, w, h) {
   drawPanel(ctx, x, y, w, h, 'ROUTE PLANNER', expedition.driveMode === 'burn' ? INK.burn : INK.drift);
   ctx.save();
-  const course = expedition.course;
+  // A new pick made under way is priced like any plotted course (SPACE re-routes to it).
+  const course = reRouting(expedition) ? null : expedition.course;
   if (course) {
     const left = course.length - course.travelled;
     const spec = DRIVE_MODES[course.mode];
@@ -378,13 +379,18 @@ function contextPrompt(expedition) {
   if (docked?.home) return { text: 'DOCKED AT BEACON HOLLOW  ·  FREE REFIT [R]  ·  CLICK A WORLD TO PLOT A COURSE', color: INK.good };
   if (docked) return { text: `DOCKED AT ${docked.name.toUpperCase()}  ·  [R] REFUEL ${docked.fuelPrice}₡ & REPAIR ${docked.repairPrice}₡ PER POINT`, color: INK.good };
   // A course already plotted onward (the next stop of a voyage, say) goes at the end of the line.
-  const next = !expedition.course && expedition.target;
-  const onward = next ? `  ·  [SPACE] ON TO ${(next.body ? next.body.name : 'THE POINT').toUpperCase()}` : '';
+  const turning = reRouting(expedition);
+  const next = (!expedition.course || turning) && expedition.target;
+  const onward = next ? `  ·  [SPACE] ${turning ? 'RE-ROUTE' : 'ON'} TO ${(next.body ? next.body.name : 'THE POINT').toUpperCase()}` : '';
   if (orbiting?.landable && ledger.fuel < LANDING_FUEL) return { text: `ORBITING ${orbiting.name.toUpperCase()}  ·  LANDING NEEDS ${LANDING_FUEL} FUEL  ·  [E] SCAN${onward}`, color: INK.warn };
   if (orbiting?.landable) return { text: `ORBITING ${orbiting.name.toUpperCase()}  ·  [L] LAND${onward ? '' : ' THE ROVER'}  ·  [E] SCAN${onward}`, color: INK.scan };
   if (orbiting) return { text: `ORBITING ${orbiting.name.toUpperCase()}  ·  [E] SCAN${onward}`, color: INK.scan };
   const held = expedition.hold && expedition.sector.bodies.find((b) => b.id === expedition.hold.bodyId);
   if (held && !expedition.course) return { text: `HOLDING OFF ${held.name.toUpperCase()}  ·  [E] SCAN THE SYSTEM  ·  ${onward ? onward.slice(5) : 'ANY THRUST KEY LETS GO'}`, color: INK.scan };
+  if (turning) {
+    const bound = expedition.course.plan.target.body;
+    return { text: `UNDER WAY TO ${bound ? bound.name.toUpperCase() : 'A POINT'}${onward}  ·  [ESC] KEEP THE COURSE`, color: INK.gold };
+  }
   if (ledger.fuel < 15) return { text: 'FUEL LOW: find a comet, skim a giant or dock at a station', color: INK.warn };
   return null;
 }

@@ -158,6 +158,14 @@ export function planBothModes(expedition, target) {
   return { burn: planRoute(expedition, target, 'burn'), drift: planRoute(expedition, target, 'drift') };
 }
 
+/**
+ * Whether the pilot has picked somewhere new while a course is flown: the pick is priced from
+ * where the LARK is now, and SPACE re-routes to it.
+ */
+export function reRouting(expedition) {
+  return Boolean(expedition.course && expedition.target && expedition.target !== expedition.course.plan.target);
+}
+
 /** Starts flying a priced route. */
 export function engageCourse(expedition, plan) {
   const { ship } = expedition;

@@ -6,7 +6,7 @@ import { generateSector, bodyById, tierOfX } from './sector-generator.js';
 import { advanceOrbits } from './orbital-drift.js';
 import { createShip, applyManualThrust, integrateDrift, recordTrail, shipSpeed } from './thrust-model.js';
 import { createLedger, START_FUEL, START_HULL, spendFuel, addFuel, raiseTank, damageHull, repairHull, passDays, earnCredits, fuelPercent } from './fuel-ledger.js';
-import { planBothModes, planVoyage, engageCourse, stepCourse, SECONDS_PER_DAY, DRIVE_MODES, STORM_DPS, VEIL_DPS, MAX_STOPS, planRoute, rangeFor } from './route-planner.js';
+import { planBothModes, planVoyage, engageCourse, stepCourse, SECONDS_PER_DAY, DRIVE_MODES, STORM_DPS, VEIL_DPS, MAX_STOPS, planRoute, rangeFor, reRouting } from './route-planner.js';
 import { firePulse, stepPulses, readBody, scanRanges, listenForEcho, rememberEcho, SCAN_DAYS } from './scanner.js';
 import { createLog, writeLog } from './captains-log.js';
 import { discoveryById, isWonder, RARITY, DISCOVERY_COUNT, CONTRACT_WONDERS } from './discovery-table.js';
@@ -138,7 +138,8 @@ function refreshVoyage(expedition) {
     expedition.voyage = null;
     return;
   }
-  const { course, ledger } = expedition;
+  const { ledger } = expedition;
+  const course = reRouting(expedition) ? null : expedition.course;
   const from = course
     ? { x: course.toX, y: course.toY, day: course.plan.arriveDay, fuel: ledger.fuel - (course.length - course.travelled) * DRIVE_MODES[course.mode].fuelPerUnit, hull: ledger.hull }
     : null;
@@ -386,18 +387,23 @@ function stepFlight(expedition, dt, controls) {
   if (expedition.course) {
     expedition.hold = null;
     const mode = expedition.course.mode;
+    // Where this course goes: the pilot may have picked a new target since engaging it.
+    const bound = expedition.course.plan.target;
     const result = stepCourse(expedition, dt, (amount) => {
       const paid = spendFuel(ledger, amount, `${DRIVE_MODES[mode].label} burn`);
       ledger.distance[mode] += paid / DRIVE_MODES[mode].fuelPerUnit;
       return paid;
     });
     if (result === 'arrived') {
-      const body = expedition.target?.body;
+      const body = bound.body;
       writeLog(expedition.log, ledger.day, body ? `Arrived at ${body.name}.` : 'Reached the plotted point. Holding drift.', 'info');
       // Arrived: hold station at the stand-off the planner chose (outside a star's heat) until the pilot moves.
       if (body) expedition.hold = { bodyId: body.id, dx: ship.x - body.x, dy: ship.y - body.y };
       expedition.events.push({ type: 'arrive' });
-      if (expedition.stops.length > 0) {
+      if (expedition.target && expedition.target !== bound) {
+        // A target picked on the way and not yet engaged stays plotted, priced from here.
+        expedition.plan = planBothModes(expedition, expedition.target);
+      } else if (expedition.stops.length > 0) {
         // On a voyage the next stop is plotted at once; SPACE flies on when the pilot is ready.
         const next = expedition.stops.shift();
         expedition.target = next;
@@ -437,7 +443,7 @@ function stepFlight(expedition, dt, controls) {
       expedition.flashes.push({ x: body.x, y: body.y, t: 0, bodyId: body.id });
     }
   });
-  if (expedition.target && !expedition.course) expedition.plan = planBothModes(expedition, expedition.target);
+  if (expedition.target && (!expedition.course || reRouting(expedition))) expedition.plan = planBothModes(expedition, expedition.target);
   refreshVoyage(expedition);
   findNeighbours(expedition);
   checkEnding(expedition, dt);
