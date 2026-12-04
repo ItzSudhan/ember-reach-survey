@@ -408,6 +408,12 @@ function drawBodies(ctx, expedition, camera, time, labelled) {
     const jobHere = stellar && !b.scanned && expedition.job?.starId === b.id;
     const second = jobHere ? 190 : stellar && !b.scanned ? 112 : b.kind === 'station' ? 96 : 0;
     const bw = Math.max(nw, second);
+    // A world under a HUD column keeps its name to itself: only a scrap would show at the screen
+    // edge (an edge marker names it instead).
+    if (!shipHere && (p.x + r + 8 + bw < OPEN_CHART.x0 || p.x - r > OPEN_CHART.x1)) {
+      ctx.restore();
+      continue;
+    }
     // A name that would run under the HUD cards on the right, or across a neighbouring world,
     // goes on the world's left instead, if the world itself is in the open and the name would
     // cover no other world there.
