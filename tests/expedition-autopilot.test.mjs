@@ -125,6 +125,7 @@ for (const seed of [1, 2, 3, 7, 42, 'reach']) {
   f.ship.vx = 0;
   f.ship.vy = 0;
   f.docked = null;
+  f.hold = null;
   scan(f);
   for (let t = 0; t < 1.5; t += 1 / 30) stepExpedition(f, 1 / 30, { thrust: false, retro: false, left: false, right: false });
   check(f.echoes.length === 1, `one echo per pulse (got ${f.echoes.length})`);
@@ -132,10 +133,31 @@ for (const seed of [1, 2, 3, 7, 42, 'reach']) {
   const h2 = f.sector.bodies.find((b) => b.id === f.echoes[0].hostId);
   f.ship.x = h2.x;
   f.ship.y = h2.y + 40;
+  f.hold = null; // a teleport, not a flight: let go of the world held before
   for (let t = 0; t < 1.5; t += 1 / 30) stepExpedition(f, 1 / 30, { thrust: false, retro: false, left: false, right: false });
   scan(f);
   for (let t = 0; t < 1.5; t += 1 / 30) stepExpedition(f, 1 / 30, { thrust: false, retro: false, left: false, right: false });
   check(!f.echoes.some((x) => x.hostId === h2.id), 'reading the world the echo points at answers it');
+}
+
+// 3f. Station-keeping: after arriving at an inner planet the LARK rides beside it for days,
+// hands off, instead of falling into the star; a touch of thrust lets go.
+{
+  const e = createExpedition(37);
+  const star = e.sector.bodies.find((b) => b.kind === 'star' && Math.hypot(b.x - e.ship.x, b.y - e.ship.y) < 900 && e.sector.bodies.some((p) => p.orbit?.parent === b.id && p.orbit.r < 130));
+  const inner = e.sector.bodies.find((p) => p.orbit?.parent === star.id && p.orbit.r < 130);
+  selectTarget(e, { body: inner });
+  engage(e);
+  const idle = { thrust: false, retro: false, left: false, right: false };
+  let guard = 0;
+  while (e.course && guard++ < 20000) stepExpedition(e, 1 / 30, idle);
+  check(e.hold?.bodyId === inner.id, 'arriving at a world holds station on it');
+  const hull = e.ledger.hull;
+  for (let t = 0; t < 9; t += 1 / 30) stepExpedition(e, 1 / 30, idle);
+  check(Math.hypot(e.ship.x - inner.x, e.ship.y - inner.y) < inner.radius + 70, 'three days on, still beside the world');
+  check(e.ledger.hull === hull, 'and no hull lost to the star');
+  stepExpedition(e, 1 / 30, { ...idle, thrust: true });
+  check(e.hold === null, 'thrust lets go of the hold');
 }
 
 // 3e. A docked LARK can buy a rumour: an echo toward the nearest unread wonder, dearer each time.

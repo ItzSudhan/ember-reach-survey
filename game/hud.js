@@ -128,13 +128,21 @@ function drawLedgerPanel(ctx, expedition, x, y, w, h) {
   ctx.fillStyle = INK.goldDim;
   ctx.fillText('WAY HOME TO BEACON HOLLOW', x + 14, y + 28);
   ctx.font = font(13, { bold: true, mono: true });
-  const homeLine = (mode, yy) => {
-    const p = home[mode];
-    ctx.fillStyle = p.reachable && !p.late ? (mode === 'burn' ? INK.burn : INK.drift) : INK.warn;
-    ctx.fillText(`${DRIVE_MODES[mode].label.padEnd(5)} −${String(Math.round(p.fuel)).padStart(3)} fuel ${p.days.toFixed(1).padStart(5)} d`, x + 14, yy);
-  };
-  homeLine('burn', y + 46);
-  homeLine('drift', y + 63);
+  if (expedition.docked?.home) {
+    // Already home: nothing to price, only how long the contract has left to run.
+    ctx.fillStyle = INK.good;
+    ctx.fillText('DOCKED AT HOME', x + 14, y + 46);
+    ctx.fillStyle = INK.creamDim;
+    ctx.fillText(`${Math.max(0, Math.floor(ledger.dayLimit - ledger.day))} days left on the contract`, x + 14, y + 63);
+  } else {
+    const homeLine = (mode, yy) => {
+      const p = home[mode];
+      ctx.fillStyle = p.reachable && !p.late ? (mode === 'burn' ? INK.burn : INK.drift) : INK.warn;
+      ctx.fillText(`${DRIVE_MODES[mode].label.padEnd(5)} −${String(Math.round(p.fuel)).padStart(3)} fuel ${p.days.toFixed(1).padStart(5)} d`, x + 14, yy);
+    };
+    homeLine('burn', y + 46);
+    homeLine('drift', y + 63);
+  }
   ctx.strokeStyle = INK.goldFaint;
   ctx.beginPath();
   ctx.moveTo(x + 12, y + 73);
@@ -328,6 +336,7 @@ function contextPrompt(expedition) {
   const { docked, orbiting, ledger } = expedition;
   if (expedition.hazardNow) return { text: `⚠ ${expedition.hazardNow}: HULL TAKING DAMAGE`, color: INK.warn };
   if (docked?.home && expedition.found.length > 0) return { text: 'DOCKED AT BEACON HOLLOW  ·  [R] FREE REFIT  ·  [ENTER] FILE THE SURVEY AND END', color: INK.good };
+  if (docked?.home && expedition.plan) return { text: 'DOCKED AT BEACON HOLLOW  ·  [SPACE] CAST OFF ON THE PLOTTED COURSE', color: INK.good };
   if (docked?.home) return { text: 'DOCKED AT BEACON HOLLOW  ·  FREE REFIT [R]  ·  CLICK A WORLD TO PLOT A COURSE', color: INK.good };
   if (docked) return { text: `DOCKED AT ${docked.name.toUpperCase()}  ·  [R] REFUEL ${docked.fuelPrice}₡ & REPAIR ${docked.repairPrice}₡ PER POINT`, color: INK.good };
   if (orbiting?.landable) return { text: `ORBITING ${orbiting.name.toUpperCase()}  ·  [L] LAND THE ROVER  ·  [E] SCAN`, color: INK.scan };

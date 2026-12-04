@@ -39,6 +39,7 @@ export function createExpedition(seed) {
     readout: null,
     echoes: [],
     rumours: 0,
+    hold: null, // station-keeping: { bodyId, dx, dy } while the LARK rides beside a world
     callout: null,
     calloutQueue: [],
     docked: home,
@@ -367,6 +368,7 @@ function stepFlight(expedition, dt, controls) {
     writeLog(expedition.log, ledger.day, 'Autopilot off: hand flying.', 'info');
   }
   if (expedition.course) {
+    expedition.hold = null;
     const mode = expedition.course.mode;
     const result = stepCourse(expedition, dt, (amount) => {
       const paid = spendFuel(ledger, amount, `${DRIVE_MODES[mode].label} burn`);
@@ -376,12 +378,18 @@ function stepFlight(expedition, dt, controls) {
     if (result === 'arrived') {
       const body = expedition.target?.body;
       writeLog(expedition.log, ledger.day, body ? `Arrived at ${body.name}.` : 'Reached the plotted point. Holding drift.', 'info');
+      // Arrived at a world or station: hold station on it until the pilot moves.
+      if (body && body.kind !== 'star' && body.kind !== 'pulsar') expedition.hold = { bodyId: body.id, dx: ship.x - body.x, dy: ship.y - body.y };
       expedition.events.push({ type: 'arrive' });
       clearTarget(expedition);
     } else if (result === 'dry') {
       writeLog(expedition.log, ledger.day, 'Tanks dry mid-course. Drifting.', 'warn');
     }
+  } else if (!manual && holdStation(expedition, dt)) {
+    ship.flame = 0;
+    ship.retro = 0;
   } else {
+    expedition.hold = null;
     applyManualThrust(ship, controls, dt, (amount) => spendFuel(ledger, amount, 'Hand thrust'));
     integrateDrift(ship, sector, dt);
     ledger.distance.manual += shipSpeed(ship) * dt * (ship.flame > 0 ? 1 : 0);
@@ -407,6 +415,31 @@ function stepFlight(expedition, dt, controls) {
   if (expedition.target && !expedition.course) expedition.plan = planBothModes(expedition, expedition.target);
   findNeighbours(expedition);
   checkEnding(expedition, dt);
+}
+
+/**
+ * Station-keeping: with hands off the controls, a LARK in orbit of a world (or docked) keeps
+ * its place beside it, riding the world round its star instead of falling into the star.
+ * Any drift left over eases out. Returns false when there is nothing to hold on to.
+ */
+function holdStation(expedition, dt) {
+  const { ship, sector } = expedition;
+  const near = expedition.orbiting ?? expedition.docked;
+  if (!expedition.hold && near) expedition.hold = { bodyId: near.id, dx: ship.x - near.x, dy: ship.y - near.y };
+  const body = expedition.hold && bodyById(sector, expedition.hold.bodyId);
+  if (!body) {
+    expedition.hold = null;
+    return false;
+  }
+  const hold = expedition.hold;
+  hold.dx += ship.vx * dt;
+  hold.dy += ship.vy * dt;
+  const ease = Math.max(0, 1 - 3 * dt);
+  ship.vx *= ease;
+  ship.vy *= ease;
+  ship.x = body.x + hold.dx;
+  ship.y = body.y + hold.dy;
+  return true;
 }
 
 function applyHazards(expedition, dt) {
