@@ -374,6 +374,9 @@ function drawBodies(ctx, expedition, camera, time, labelled) {
     const p = worldToScreen(camera, b.x, b.y);
     discs.push({ b, x: p.x, y: p.y, r: bodyScreenRadius(b, camera.zoom) + 4 });
   }
+  // The LARK too: a name beside it goes to its other side when that side is free.
+  const lark = worldToScreen(camera, expedition.ship.x, expedition.ship.y);
+  discs.push({ b: null, x: lark.x, y: lark.y, r: 24 });
   // Every world first, then every name, so no world drawn later lands on an earlier one's name.
   const shown = [];
   for (const b of sector.bodies) {
