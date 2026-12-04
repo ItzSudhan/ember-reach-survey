@@ -5,8 +5,8 @@ import { generateSector, bodyById, tierOfX } from './sector-generator.js';
 import { advanceOrbits } from './orbital-drift.js';
 import { createShip, applyManualThrust, integrateDrift, recordTrail, shipSpeed } from './thrust-model.js';
 import { createLedger, spendFuel, addFuel, raiseTank, damageHull, repairHull, passDays, earnCredits, spendCredits, fuelPercent } from './fuel-ledger.js';
-import { planBothModes, engageCourse, stepCourse, SECONDS_PER_DAY, DRIVE_MODES, STORM_DPS, VEIL_DPS, planRoute } from './route-planner.js';
-import { firePulse, stepPulses, readBody, SCAN_DAYS } from './scanner.js';
+import { planBothModes, engageCourse, stepCourse, SECONDS_PER_DAY, DRIVE_MODES, STORM_DPS, VEIL_DPS, planRoute, rangeFor } from './route-planner.js';
+import { firePulse, stepPulses, readBody, scanRanges, SCAN_DAYS } from './scanner.js';
 import { createLog, writeLog } from './captains-log.js';
 import { discoveryById, isWonder, RARITY, DISCOVERY_COUNT, CONTRACT_WONDERS } from './discovery-table.js';
 import { generateSurface } from './planet-surface.js';
@@ -38,6 +38,7 @@ export function createExpedition(seed) {
     found: [],
     readout: null,
     callout: null,
+    calloutQueue: [],
     docked: home,
     orbiting: null,
     surface: null,
@@ -215,6 +216,8 @@ export function scoreExpedition(expedition, reason) {
 export function applyDiscovery(expedition, body, discovery, x, y) {
   if (expedition.found.some((f) => f.id === discovery.id)) return;
   const { ledger, log } = expedition;
+  // How far the LARK could reach before the find: the chart shows the old ring beside the new.
+  const before = { burn: rangeFor(ledger, 'burn'), drift: rangeFor(ledger, 'drift'), scan: scanRanges(expedition).chart };
   expedition.found.push({ id: discovery.id, bodyId: body.id, day: ledger.day, x, y });
   earnCredits(ledger, discovery.value, discovery.name);
   const e = discovery.effect;
@@ -227,7 +230,11 @@ export function applyDiscovery(expedition, body, discovery, x, y) {
   if (e.reveal) revealNearest(expedition, x, y, e.reveal);
   const wonder = isWonder(discovery);
   writeLog(log, ledger.day, `${discovery.name} on ${body.name}. ${discovery.effectText}.`, wonder ? 'wonder' : 'find', discovery.rarity);
-  expedition.callout = { discovery, body, t: 0, x, y };
+  // Each find gets its moment: one that lands while another is still showing waits its turn.
+  const after = { burn: rangeFor(ledger, 'burn'), drift: rangeFor(ledger, 'drift'), scan: scanRanges(expedition).chart };
+  const callout = { discovery, body, t: 0, x, y, before, after };
+  if (expedition.callout) expedition.calloutQueue.push(callout);
+  else expedition.callout = callout;
   expedition.events.push({ type: 'discovery', rarity: discovery.rarity });
   if (wonder && wondersFound(expedition) === CONTRACT_WONDERS) writeLog(log, ledger.day, 'Contract met: six wonders charted. Now get home.', 'wonder', 'legendary');
 }
@@ -271,7 +278,8 @@ export function stepExpedition(expedition, dt, controls) {
   if (expedition.ending) return;
   expedition.time += dt;
   if (expedition.callout) expedition.callout.t += dt;
-  if (expedition.callout && expedition.callout.t > 4.5) expedition.callout = null;
+  const waiting = expedition.calloutQueue.length > 0;
+  if (expedition.callout && expedition.callout.t > (waiting ? 2.5 : 4.5)) expedition.callout = expedition.calloutQueue.shift() ?? null;
   if (expedition.readout) expedition.readout.t += dt;
   for (const f of expedition.flashes) f.t += dt;
   expedition.flashes = expedition.flashes.filter((f) => f.t < 3);

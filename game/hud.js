@@ -5,7 +5,7 @@
 import { drawSectorPlate, worldToScreen, calloutBox, VIEW_W, VIEW_H } from './star-chart.js';
 import { INK, font, drawPanel, wrapText, drawGauge } from './palette.js';
 import { RARITY, discoveryById, DISCOVERY_COUNT, CONTRACT_WONDERS } from './discovery-table.js';
-import { DRIVE_MODES } from './route-planner.js';
+import { DRIVE_MODES, homeLegAfter } from './route-planner.js';
 import { wondersFound, routeHome } from './expedition.js';
 import { scanRanges } from './scanner.js';
 import { drawBody } from './planet-painter.js';
@@ -59,12 +59,13 @@ export function drawTopBar(ctx, expedition) {
     { w: 136, label: 'DAY', f: 1 - ledger.day / ledger.dayLimit, text: `${Math.floor(ledger.day)} / ${ledger.dayLimit}`, color: INK.drift, warn: 0.15 },
     { w: 126, label: 'CREDITS', f: Math.min(1, ledger.credits / 400), text: `₡${Math.round(ledger.credits)}`, color: INK.gold, warn: -1 },
     { w: 178, label: 'DISCOVERED', f: found / DISCOVERY_COUNT, text: `${found} / ${DISCOVERY_COUNT}`, color: INK.scan, warn: -1 },
-    { w: 140, label: 'WONDERS', f: wonders / CONTRACT_WONDERS, text: `${wonders} / ${CONTRACT_WONDERS}`, color: RARITY.legendary.color, warn: -1 },
+    // The contract asks for CONTRACT_WONDERS; past it the gauge says so with a tick.
+    { w: 152, label: 'WONDERS', f: wonders / CONTRACT_WONDERS, text: `${wonders} / ${CONTRACT_WONDERS}${wonders >= CONTRACT_WONDERS ? ' ✓' : ''}`, color: RARITY.legendary.color, warn: -1 },
   ];
   let gx = 326;
   for (const g of gauges) {
     drawGauge(ctx, gx, 10, g.w, g.label, g.f, g.text, g.color, g.warn);
-    gx += g.w + 16;
+    gx += g.w + 12;
   }
   ctx.restore();
 }
@@ -216,8 +217,15 @@ function drawRouteCard(ctx, expedition, x, y, w, h) {
   });
   const p = plan[expedition.driveMode];
   ctx.font = font(12, { bold: true });
-  ctx.fillStyle = p.reachable ? (p.late ? INK.warn : INK.good) : INK.warn;
-  ctx.fillText(p.reachable ? (p.late ? 'ARRIVES AFTER DAY 45' : `TANK AFTER: ${Math.round(expedition.ledger.fuel - p.fuel)} FUEL`) : 'OUT OF RANGE: NOT ENOUGH FUEL', x + 14, y + 140);
+  const strands = p.reachable && target !== expedition.sector.home && !homeLegAfter(expedition, p).enough;
+  ctx.fillStyle = p.reachable ? (p.late ? INK.warn : strands ? INK.gold : INK.good) : INK.warn;
+  ctx.fillText(p.reachable ? (p.late ? 'ARRIVES AFTER DAY 45' : `TANK AFTER: ${Math.round(expedition.ledger.fuel - p.fuel)} FUEL`) : 'OUT OF RANGE: NOT ENOUGH FUEL', x + 14, y + 128);
+  // And from there? The leg home, priced against what the tank will hold on arrival.
+  if (p.reachable && target !== expedition.sector.home) {
+    const leg = homeLegAfter(expedition, p);
+    ctx.fillStyle = leg.enough ? INK.creamDim : INK.warn;
+    ctx.fillText(leg.enough ? `✓ THEN HOME BY DRIFT: ${Math.ceil(leg.fuel)} FUEL` : `✗ THEN HOME NEEDS ${Math.ceil(leg.fuel)} FUEL: REFUEL`, x + 14, y + 146);
+  }
   ctx.fillStyle = INK.goldDim;
   ctx.fillText('[SPACE] ENGAGE   [F] BURN / DRIFT', x + 14, y + h - 14);
   ctx.restore();

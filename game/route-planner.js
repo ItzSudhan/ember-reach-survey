@@ -18,6 +18,17 @@ export function rangeFor(ledger, mode) {
   return ledger.fuel / DRIVE_MODES[mode].fuelPerUnit;
 }
 
+/**
+ * The onward question every course raises: once there, is there fuel to get home? Prices the
+ * frugal DRIFT leg from the course's end to Beacon Hollow against the tank left on arrival.
+ */
+export function homeLegAfter(expedition, plan) {
+  const home = expedition.sector.home;
+  const fuel = Math.hypot(home.x - plan.aim.x, home.y - plan.aim.y) * DRIVE_MODES.drift.fuelPerUnit;
+  const left = expedition.ledger.fuel - plan.fuel;
+  return { fuel, left, enough: left >= fuel };
+}
+
 /** Length of the part of segment a→b that lies inside a circle. */
 function chordInCircle(ax, ay, bx, by, cx, cy, r) {
   const dx = bx - ax;

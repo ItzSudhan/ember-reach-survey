@@ -204,14 +204,39 @@ function drawVeil(ctx, camera, sector, veilOpen, time) {
   ctx.globalAlpha = veilOpen ? 0.45 : 0.85 + Math.sin(time * 0.8) * 0.05;
   ctx.drawImage(tex.canvas, p.x, p.y, w, h);
   ctx.restore();
-  ctx.save();
+}
+
+/** The Veil's name and state, written up its band (placed after the ring labels, which matter more). */
+function drawVeilLabel(ctx, camera, sector, veilOpen) {
   const mid = worldToScreen(camera, (sector.veil.x0 + sector.veil.x1) / 2, camera.y);
-  ctx.translate(mid.x, Math.min(VIEW_H - 120, Math.max(120, mid.y - 120)));
-  ctx.rotate(-Math.PI / 2);
-  ctx.textAlign = 'center';
-  ctx.font = font(18, { bold: true });
-  ctx.fillStyle = veilOpen ? INK.good : '#f3c6ff';
-  ctx.fillText(veilOpen ? 'THE VEIL  ·  OPEN' : 'THE VEIL  ·  HULL −11/s', 0, 0);
+  if (mid.x < 316 || mid.x > 966) return;
+  ctx.save();
+  const text = veilOpen ? 'VEIL OPENED BY THE LENS' : 'THE VEIL  ·  HULL −11/s';
+  ctx.font = font(16, { bold: true });
+  const half = ctx.measureText(text).width / 2 + 6;
+  // Written up the band, at the first height where it is not under the callout or a price tag.
+  const bandHalf = ((sector.veil.x1 - sector.veil.x0) / 2) * camera.zoom;
+  let spot = null;
+  for (const dx of [0, -bandHalf * 0.6, bandHalf * 0.6]) {
+    const sweep = Array.from({ length: 69 }, (_, i) => 80 + i * 10);
+    for (const y of [mid.y - 120, mid.y + 120, ...sweep]) {
+      const yy = Math.min(VIEW_H - 40 - half, Math.max(72 + half, y));
+      const xx = mid.x + dx;
+      if (!overlapsBlock(xx - 12, yy - half, xx + 12, yy + half)) {
+        spot = { x: xx, y: yy };
+        break;
+      }
+    }
+    if (spot) break;
+  }
+  if (spot) {
+    labelBlocks.push({ x0: spot.x - 12, y0: spot.y - half, x1: spot.x + 12, y1: spot.y + half });
+    ctx.translate(spot.x, spot.y);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = veilOpen ? INK.good : '#f3c6ff';
+    ctx.fillText(text, 0, 0);
+  }
   ctx.restore();
 }
 
@@ -397,8 +422,21 @@ function drawFlashes(ctx, expedition, camera) {
 // callout, the route's cost tag and the labels already placed.
 let labelBlocks = [];
 
+// Lines a label must not sit on (the planned route), as screen segments.
+let labelLines = [];
+
 function overlapsBlock(x0, y0, x1, y1) {
-  return labelBlocks.some((b) => x0 < b.x1 && x1 > b.x0 && y0 < b.y1 && y1 > b.y0);
+  if (labelBlocks.some((b) => x0 < b.x1 && x1 > b.x0 && y0 < b.y1 && y1 > b.y0)) return true;
+  // A line crosses the box if any of its points, sampled every 6 px, lies inside.
+  return labelLines.some(({ a, b }) => {
+    const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 6);
+    for (let i = 0; i <= n; i++) {
+      const x = a.x + ((b.x - a.x) * i) / n;
+      const y = a.y + ((b.y - a.y) * i) / n;
+      if (x > x0 && x < x1 && y > y0 && y < y1) return true;
+    }
+    return false;
+  });
 }
 
 /** A point on a ring, inside the open chart, where a label `w` wide fits without covering anything. */
@@ -421,10 +459,41 @@ function drawRangeRings(ctx, expedition, camera) {
   const { ship, ledger } = expedition;
   const p = worldToScreen(camera, ship.x, ship.y);
   ctx.save();
+  // A find that changed the tank grows the rings from where they were, leaving the old one as a ghost.
+  const c = expedition.callout;
+  const before = c?.before && expedition.mode === 'flight' ? c.before : null;
   for (const mode of ['drift', 'burn']) {
-    const r = rangeFor(ledger, mode) * camera.zoom;
+    const now = rangeFor(ledger, mode);
+    const was = before ? before[mode] : now;
+    // Only the find's own effect counts (fuel burned since then is not the find's doing).
+    const grew = before ? c.after[mode] - was > 5 : false;
+    const k = grew ? 1 - (1 - Math.min(1, c.t / 0.6)) ** 3 : 1;
+    const r = (was + (now - was) * k) * camera.zoom;
     const color = mode === 'burn' ? INK.burn : INK.drift;
     const chosen = expedition.driveMode === mode;
+    if (grew) {
+      ctx.strokeStyle = hexAlpha(color, 0.35);
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([2, 5]);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, was * camera.zoom, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.font = font(11, { bold: true });
+      const wasText = `WAS ${Math.round(was)}`;
+      const gw = ctx.measureText(wasText).width + 8;
+      const gp = ringLabelPoint(p.x, p.y, was * camera.zoom, gw);
+      if (gp) {
+        ctx.fillStyle = 'rgba(6,10,21,0.8)';
+        ctx.fillRect(gp.x - gw / 2, gp.y - 8, gw, 16);
+        ctx.fillStyle = hexAlpha(color, 0.8);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(wasText, gp.x, gp.y);
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'alphabetic';
+      }
+    }
     ctx.strokeStyle = hexAlpha(color, chosen ? 0.85 : 0.45);
     ctx.lineWidth = chosen ? 2.2 : 1.4;
     ctx.setLineDash(mode === 'drift' ? [10, 7] : [16, 5]);
@@ -432,7 +501,9 @@ function drawRangeRings(ctx, expedition, camera) {
     ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
-    const text = `${DRIVE_MODES[mode].label} RANGE ${Math.round(rangeFor(ledger, mode))}  ·  ${Math.round(ledger.fuel)} FUEL`;
+    const text = grew
+      ? `${DRIVE_MODES[mode].label} RANGE ${Math.round(was)} → ${Math.round(c.after[mode])}  ·  ${c.discovery.name.toUpperCase()}`
+      : `${DRIVE_MODES[mode].label} RANGE ${Math.round(now)}  ·  ${Math.round(ledger.fuel)} FUEL`;
     ctx.font = font(12, { bold: true });
     const w = ctx.measureText(text).width + 10;
     const lp = ringLabelPoint(p.x, p.y, r, w);
@@ -579,12 +650,7 @@ function drawPulses(ctx, expedition, camera) {
 export function drawFlightChart(ctx, expedition, camera, time) {
   const { sector, ship } = expedition;
   drawPaper(ctx, camera, sector, time);
-  drawGraticule(ctx, camera, sector);
-  drawRegions(ctx, camera, sector);
-  drawVeil(ctx, camera, sector, expedition.veilOpen, time);
-  drawHazards(ctx, camera, sector, time);
-  drawOrbits(ctx, camera, sector);
-  // Ring labels must not hide under the callout or the route's price.
+  // Chart labels must not hide under the callout or the route's price.
   const tag = routeTag(ctx, expedition, camera);
   labelBlocks = [];
   if (expedition.callout && expedition.mode === 'flight') {
@@ -592,8 +658,16 @@ export function drawFlightChart(ctx, expedition, camera, time) {
     labelBlocks.push({ x0: c.x, y0: c.y, x1: c.x + c.w, y1: c.y + c.h });
   }
   if (tag) labelBlocks.push({ x0: tag.x, y0: tag.y, x1: tag.x + tag.w, y1: tag.y + tag.h });
+  const plan = expedition.course ? expedition.course.plan : expedition.plan?.[expedition.driveMode];
+  labelLines = plan ? [{ a: worldToScreen(camera, ship.x, ship.y), b: worldToScreen(camera, plan.aim.x, plan.aim.y) }] : [];
+  drawGraticule(ctx, camera, sector);
+  drawRegions(ctx, camera, sector);
+  drawVeil(ctx, camera, sector, expedition.veilOpen, time);
+  drawHazards(ctx, camera, sector, time);
+  drawOrbits(ctx, camera, sector);
   drawRangeRings(ctx, expedition, camera);
   drawPulses(ctx, expedition, camera);
+  drawVeilLabel(ctx, camera, sector, expedition.veilOpen);
   drawBodies(ctx, expedition, camera, time, true);
   drawFlashes(ctx, expedition, camera);
   drawRoute(ctx, expedition, camera, tag);
