@@ -316,6 +316,8 @@ export function applyDiscovery(expedition, body, discovery, x, y) {
   }
   if (e.reveal) gain.reveal = revealNearest(expedition, x, y, e.reveal);
   const wonder = isWonder(discovery);
+  // A burst of the find's colour on the chart where it was made.
+  expedition.flashes.push({ x, y, t: 0, bodyId: body.id, find: discovery.rarity });
   writeLog(log, ledger.day, `${discovery.name} on ${body.name}. ${discovery.effectText}.`, wonder ? 'wonder' : 'find', discovery.rarity);
   // Each find gets its moment: one that lands while another is still showing waits its turn.
   const after = { burn: rangeFor(ledger, 'burn'), drift: rangeFor(ledger, 'drift'), scan: scanRanges(expedition).chart };

@@ -433,6 +433,29 @@ function drawFlashes(ctx, expedition, camera) {
     const p = worldToScreen(camera, f.x, f.y);
     const k = f.t / 3;
     ctx.save();
+    if (f.find) {
+      // A find: rays of its rarity's colour burst out and fade, rarer finds throwing more.
+      const color = RARITY[f.find].color;
+      const rays = 8 + RARITY[f.find].rank * 4;
+      const ease = 1 - (1 - Math.min(1, f.t / 1.2)) ** 3;
+      ctx.strokeStyle = hexAlpha(color, 0.9 * (1 - k));
+      ctx.lineWidth = 2;
+      for (let i = 0; i < rays; i++) {
+        const a = (i / rays) * Math.PI * 2 + 0.2;
+        const r0 = 18 + ease * 26;
+        const r1 = r0 + 10 + ease * 30 * (i % 2 ? 0.6 : 1);
+        ctx.beginPath();
+        ctx.moveTo(p.x + Math.cos(a) * r0, p.y + Math.sin(a) * r0);
+        ctx.lineTo(p.x + Math.cos(a) * r1, p.y + Math.sin(a) * r1);
+        ctx.stroke();
+      }
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 16 + ease * 50, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+      continue;
+    }
     ctx.strokeStyle = `rgba(95,240,210,${1 - k})`;
     ctx.lineWidth = 2;
     ctx.beginPath();
