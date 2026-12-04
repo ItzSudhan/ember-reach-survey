@@ -1,0 +1,97 @@
+// Sound, made on the fly with Web Audio (no sound files): an engine hum that follows the
+// flame, a rising ping for each scan, a chime for each find (longer for rarer ones), a bell
+// on docking, a buzz for hull damage and a chord when the survey ends.
+
+const RARITY_NOTES = { common: [660], uncommon: [660, 880], rare: [523, 784, 1046], legendary: [392, 587, 784, 1175] };
+
+export function createSoundBoard() {
+  let ac = null;
+  let hum = null;
+  let humGain = null;
+  let muted = false;
+
+  function wake() {
+    if (ac) return;
+    try {
+      ac = new AudioContext();
+      hum = ac.createOscillator();
+      hum.type = 'sawtooth';
+      hum.frequency.value = 52;
+      const filter = ac.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 260;
+      humGain = ac.createGain();
+      humGain.gain.value = 0;
+      hum.connect(filter).connect(humGain).connect(ac.destination);
+      hum.start();
+    } catch {
+      ac = null;
+    }
+  }
+
+  function tone(freq, start, dur, type = 'sine', vol = 0.12, slideTo = null) {
+    if (!ac || muted) return;
+    const t = ac.currentTime + start;
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(ac.destination);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  }
+
+  function play(event) {
+    switch (event.type) {
+      case 'scan':
+        tone(380, 0, 0.5, 'sine', 0.1, 1400);
+        tone(1400, 0.35, 0.4, 'triangle', 0.04);
+        break;
+      case 'discovery':
+        (RARITY_NOTES[event.rarity] ?? [660]).forEach((f, i) => tone(f, i * 0.11, 0.6 + i * 0.1, 'triangle', 0.1));
+        break;
+      case 'engage':
+        tone(event.mode === 'burn' ? 90 : 140, 0, 0.6, 'sawtooth', 0.06, event.mode === 'burn' ? 220 : 180);
+        break;
+      case 'dock':
+      case 'refuel':
+        tone(880, 0, 0.5, 'sine', 0.08);
+        tone(1320, 0.12, 0.5, 'sine', 0.06);
+        break;
+      case 'hazard':
+        tone(110, 0, 0.35, 'square', 0.05, 70);
+        break;
+      case 'land':
+      case 'liftoff':
+        tone(70, 0, 0.7, 'sawtooth', 0.07, event.type === 'land' ? 40 : 160);
+        break;
+      case 'pickup':
+        tone(990, 0, 0.25, 'triangle', 0.08);
+        break;
+      case 'end':
+        [262, 330, 392, 523].forEach((f) => tone(f, 0, 1.6, 'triangle', 0.05));
+        break;
+      default:
+        break;
+    }
+  }
+
+  return {
+    wake,
+    play,
+    /** Engine hum follows the flame (0..1). */
+    engine(level) {
+      if (!ac || !humGain) return;
+      humGain.gain.setTargetAtTime(muted ? 0 : level * 0.07, ac.currentTime, 0.05);
+      hum.frequency.setTargetAtTime(48 + level * 30, ac.currentTime, 0.1);
+    },
+    toggleMute() {
+      muted = !muted;
+      return muted;
+    },
+  };
+}

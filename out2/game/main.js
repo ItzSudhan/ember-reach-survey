@@ -1,0 +1,271 @@
+// Boots the atlas: sizes the canvas to the window (a 1280x800 frame, letterboxed), runs the
+// loop, routes keys and clicks to the current screen (title, flight, surface, help, codex,
+// chart, result) and, with ?shot=<scene>&seed=<n>, freezes a seeded scene for screenshots.
+import { createExpedition, stepExpedition, selectTarget, clearTarget, engage, toggleDriveMode, scan, land, liftOff, refuelAndRepair, fileSurvey } from './expedition.js';
+import { drawFlightHud, drawCallout, drawControlsStrip, drawTopBar, drawReadout, drawLogPanel, LAYOUT } from './hud.js';
+import { createCamera, followShip, drawFlightChart, screenToWorld, worldToScreen, bodyScreenRadius, edgeMarkerHits, plateToWorld, VIEW_W, VIEW_H } from './star-chart.js';
+import { drawSurface, drawRoverPanel, SURFACE_CONTROLS } from './surface-view.js';
+import { drawTitle, drawHelpOverlay, drawCodex, drawChartOverlay, drawResults, CHART_PLATE } from './screens.js';
+import { createInput } from './input.js';
+import { createSoundBoard } from './sound-board.js';
+import { buildShotScene } from './shot-scenes.js';
+import { INK, font } from './palette.js';
+
+const canvas = document.getElementById('atlas');
+const ctx = canvas.getContext('2d');
+const params = new URLSearchParams(location.search);
+const frame = { scale: 1, offX: 0, offY: 0, dpr: 1 };
+const input = createInput(canvas, () => frame);
+const sound = createSoundBoard();
+
+const game = {
+  screen: 'title',
+  overlay: null,
+  seed: Number(params.get('seed') ?? 7),
+  expedition: null,
+  camera: null,
+  time: 0,
+  paused: false,
+  frozen: false,
+};
+
+function newExpedition(seed) {
+  game.seed = seed;
+  game.expedition = createExpedition(seed);
+  const ship = game.expedition.ship;
+  // Start already looking out from Beacon Hollow toward the Reach (see cameraFocus).
+  game.camera = createCamera(ship.x + 350, ship.y, 0.6);
+}
+
+function resize() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  canvas.style.width = `${w}px`;
+  canvas.style.height = `${h}px`;
+  frame.dpr = dpr;
+  frame.scale = Math.min(w / VIEW_W, h / VIEW_H);
+  frame.offX = (w - VIEW_W * frame.scale) / 2;
+  frame.offY = (h - VIEW_H * frame.scale) / 2;
+}
+
+// ---- input ------------------------------------------------------------------------------
+
+const HUD_RECTS = [
+  { x: 0, y: 0, w: VIEW_W, h: LAYOUT.top },
+  { x: LAYOUT.left.x, y: 70, w: LAYOUT.left.w, h: 700 },
+  { x: LAYOUT.right.x, y: 70, w: LAYOUT.right.w, h: 700 },
+  { x: 0, y: LAYOUT.strip, w: VIEW_W, h: VIEW_H - LAYOUT.strip },
+];
+
+function clickChart(click) {
+  const exp = game.expedition;
+  if (click.button === 2) return clearTarget(exp);
+  if (HUD_RECTS.some((r) => click.x >= r.x && click.x <= r.x + r.w && click.y >= r.y && click.y <= r.y + r.h)) return;
+  // A chevron at the chart's edge stands for a star or station beyond it.
+  const marker = edgeMarkerHits().find((m) => Math.hypot(m.x - click.x, m.y - click.y) < 22);
+  if (marker) return selectTarget(exp, { body: marker.body });
+  let best = null;
+  for (const b of exp.sector.bodies) {
+    const stellar = b.kind === 'star' || b.kind === 'pulsar';
+    if (!b.charted && !stellar) continue;
+    const p = worldToScreen(game.camera, b.x, b.y);
+    const d = Math.hypot(p.x - click.x, p.y - click.y) - bodyScreenRadius(b, game.camera.zoom);
+    if (d < 16 && (!best || d < best.d)) best = { b, d };
+  }
+  if (best) selectTarget(exp, { body: best.b });
+  else selectTarget(exp, screenToWorld(game.camera, click.x, click.y));
+}
+
+function handleInput() {
+  const presses = input.takePresses();
+  const clicks = input.takeClicks();
+  const wheel = input.takeWheel();
+  if (presses.length || clicks.length) sound.wake();
+  const exp = game.expedition;
+  if (game.screen === 'title') {
+    for (const key of presses) {
+      if (key === 'ArrowLeft') newExpedition(Math.max(1, game.seed - 1));
+      if (key === 'ArrowRight') newExpedition(game.seed + 1);
+      if (key === 'Enter' || key === 'Space') game.screen = 'flight';
+    }
+    if (clicks.length) game.screen = 'flight';
+    return;
+  }
+  if (game.screen === 'result') {
+    for (const key of presses) {
+      if (key === 'Enter') {
+        newExpedition(game.seed + 1);
+        game.screen = 'flight';
+      }
+      if (key === 'KeyR') {
+        newExpedition(game.seed);
+        game.screen = 'flight';
+      }
+      if (key === 'KeyC') game.overlay = game.overlay === 'codex' ? null : 'codex';
+      if (key === 'Escape') game.overlay = null;
+    }
+    return;
+  }
+  // On the sector chart a click on a star, station or charted world plots a course there.
+  if (game.overlay === 'chart' && exp.mode === 'flight') {
+    for (const click of clicks) {
+      if (click.button !== 0) continue;
+      const w = plateToWorld(exp.sector, CHART_PLATE, click.x, click.y);
+      let best = null;
+      for (const b of exp.sector.bodies) {
+        const stellar = b.kind === 'star' || b.kind === 'pulsar';
+        if (!stellar && !b.charted) continue;
+        const d = Math.hypot(b.x - w.x, b.y - w.y) / w.unitsPerPixel;
+        if (d < 14 && (!best || d < best.d)) best = { b, d };
+      }
+      if (best) {
+        selectTarget(exp, { body: best.b });
+        game.overlay = null;
+      }
+    }
+    clicks.length = 0; // handled here: none of them falls through to the flight chart below
+  }
+  for (const key of presses) {
+    if (game.overlay) {
+      if (key === 'Escape' || (key === 'KeyH' && game.overlay === 'help') || (key === 'KeyC' && game.overlay === 'codex') || (key === 'KeyM' && game.overlay === 'chart')) game.overlay = null;
+      else if (key === 'KeyH') game.overlay = 'help';
+      else if (key === 'KeyC') game.overlay = 'codex';
+      else if (key === 'KeyM') game.overlay = 'chart';
+      continue;
+    }
+    switch (key) {
+      case 'KeyH': game.overlay = 'help'; break;
+      case 'KeyC': game.overlay = 'codex'; break;
+      case 'KeyM': if (exp.mode === 'flight') game.overlay = 'chart'; break;
+      case 'KeyP': game.paused = !game.paused; break;
+      case 'KeyN': sound.toggleMute(); break;
+      case 'Space': engage(exp); break;
+      case 'KeyF': case 'Tab': toggleDriveMode(exp); break;
+      case 'KeyE': scan(exp); break;
+      case 'KeyL': if (exp.mode === 'surface') liftOff(exp); else land(exp); break;
+      case 'KeyR': refuelAndRepair(exp); break;
+      case 'Enter': fileSurvey(exp); break;
+      case 'Escape': clearTarget(exp); break;
+      default: break;
+    }
+  }
+  if (!game.overlay && exp.mode === 'flight') {
+    for (const click of clicks) clickChart(click);
+    if (wheel) game.camera.targetZoom = Math.max(0.3, Math.min(1.5, game.camera.targetZoom * (wheel > 0 ? 0.88 : 1.14)));
+  }
+}
+
+// ---- update & draw ----------------------------------------------------------------------
+
+/** What the camera frames beside the ship: a plotted course's end, or at home the way out. */
+function cameraFocus(exp) {
+  if (exp.course) return null;
+  const plan = exp.plan?.[exp.driveMode];
+  if (plan) return plan.aim;
+  if (exp.docked?.home) return { x: exp.ship.x + 700, y: exp.ship.y };
+  return null;
+}
+
+function update(dt) {
+  game.time += dt;
+  const exp = game.expedition;
+  if (game.screen === 'title') {
+    game.camera.x = exp.ship.x + Math.sin(game.time * 0.1) * 300 + 300;
+    game.camera.y = exp.ship.y + Math.cos(game.time * 0.08) * 120;
+    return;
+  }
+  if (game.screen !== 'flight' || game.paused || game.overlay) return;
+  stepExpedition(exp, dt, input.controls());
+  for (const ev of exp.events) sound.play(ev);
+  exp.events.length = 0;
+  sound.engine(exp.mode === 'flight' ? exp.ship.flame : 0);
+  if (exp.mode === 'flight') followShip(game.camera, exp.ship, dt, cameraFocus(exp));
+  if (exp.ending) {
+    game.screen = 'result';
+    game.overlay = null;
+  }
+}
+
+function drawPauseBadge() {
+  ctx.save();
+  ctx.font = font(30, { bold: true });
+  ctx.textAlign = 'center';
+  ctx.fillStyle = INK.gold;
+  ctx.fillText('PAUSED  ·  P TO RESUME', VIEW_W / 2, VIEW_H / 2);
+  ctx.restore();
+}
+
+function draw() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.setTransform(frame.dpr * frame.scale, 0, 0, frame.dpr * frame.scale, frame.offX * frame.dpr, frame.offY * frame.dpr);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, VIEW_W, VIEW_H);
+  ctx.clip();
+  const exp = game.expedition;
+  if (game.screen === 'title') {
+    drawFlightChart(ctx, exp, game.camera, game.time);
+    drawTitle(ctx, game.seed, game.time);
+  } else if (game.screen === 'result') {
+    drawFlightChart(ctx, exp, game.camera, game.time);
+    if (game.overlay === 'codex') drawCodex(ctx, exp);
+    else drawResults(ctx, exp, game.time);
+  } else if (exp.mode === 'surface') {
+    drawSurface(ctx, exp, game.time);
+    drawTopBar(ctx, exp);
+    drawRoverPanel(ctx, exp, LAYOUT.left.x, 78, LAYOUT.left.w, 230);
+    drawReadout(ctx, exp, LAYOUT.right.x, 78, LAYOUT.right.w, 236);
+    drawLogPanel(ctx, exp.log, LAYOUT.right.x, 330, LAYOUT.right.w, 430);
+    drawCallout(ctx, exp, null);
+    drawControlsStrip(ctx, SURFACE_CONTROLS);
+  } else {
+    drawFlightChart(ctx, exp, game.camera, game.time, { markers: true });
+    drawFlightHud(ctx, exp, game.camera, game.time);
+  }
+  if (game.screen !== 'title') {
+    if (game.overlay === 'help') drawHelpOverlay(ctx);
+    if (game.overlay === 'codex' && game.screen !== 'result') drawCodex(ctx, exp);
+    if (game.overlay === 'chart') drawChartOverlay(ctx, exp, game.time);
+    if (game.paused && !game.overlay) drawPauseBadge();
+  }
+  ctx.restore();
+}
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(1 / 30, (now - last) / 1000);
+  last = now;
+  if (!game.frozen) {
+    handleInput();
+    update(dt);
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+
+window.addEventListener('resize', resize);
+resize();
+const shot = params.get('shot');
+if (shot) {
+  // A seeded scene for the screenshots: the game's own state, built by playing it, then
+  // frozen and drawn once (a still frame needs no loop).
+  const options = {
+    find: params.get('find'),
+    zoom: params.has('zoom') ? Number(params.get('zoom')) : undefined,
+    day: params.has('day') ? Number(params.get('day')) : undefined,
+    pulse: params.has('pulse') ? Number(params.get('pulse')) : undefined,
+  };
+  Object.assign(game, buildShotScene(shot, game.seed, options));
+  game.frozen = true;
+  draw();
+  window.addEventListener('resize', draw);
+  document.body.dataset.ready = 'yes';
+} else {
+  newExpedition(game.seed);
+  requestAnimationFrame(loop);
+}

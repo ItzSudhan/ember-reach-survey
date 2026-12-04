@@ -1,0 +1,280 @@
+// Full-screen pages: the title with the HOW TO PLAY card, the help overlay, the codex of the
+// 24 discoveries, the whole-sector chart (M) and the expedition result with score, grade,
+// the route flown and every find.
+import { INK, font, drawPanel, wrapText } from './palette.js';
+import { DISCOVERIES, RARITY, DISCOVERY_COUNT, CONTRACT_WONDERS, discoveryById } from './discovery-table.js';
+import { TIER_BANDS } from './sector-generator.js';
+import { drawSectorPlate, VIEW_W, VIEW_H } from './star-chart.js';
+import { drawLogPanel, drawControlsStrip } from './hud.js';
+import { wondersFound, chartedCount } from './expedition.js';
+import { drawShip } from './ship-painter.js';
+import { drawBody } from './planet-painter.js';
+
+export const HOW_TO_PLAY = [
+  ['PLOT', 'Click any world, station or point of the chart, a chevron at its edge, or a star on the sector chart (M). The planner prices the trip before you commit: fuel, days, hull lost to hazards, and whether you could still get home.'],
+  ['BURN OR DRIFT', 'BURN is fast and thirsty, DRIFT slow and frugal. F switches, SPACE engages. The two rings round the LARK show how far the tank reaches in each.'],
+  ['SCAN', 'E sends a pulse. The wave charts what it touches; worlds inside the inner ring give up their hidden trait and their discovery.'],
+  ['DISCOVER', 'Finds change the next move: comet ice and gas skims refill the tank and widen the range ring, buoys and arks chart hidden worlds, the Veil Lens opens the nebula wall.'],
+  ['LAND', 'A ▼ SURFACE SIGNAL means the find is on the ground: orbit, press L, drive the rover onto the beacons, return to the pad and lift off.'],
+  ['SURVIVE', 'Dock at stations and press R to refuel and repair for credits. Ion storms, debris, star heat and the Veil eat hull. Fly by hand with W A S D.'],
+  ['THE CONTRACT', 'Chart 6 wonders (rare or legendary) and dock at Beacon Hollow before Day 45, then press ENTER to file the survey. The clock runs in flight; P, M, C and H stop it while you think.'],
+  ['THE SCORE', 'Finds pay by rarity; charted bodies, the contract, days to spare and fuel and hull brought home add to it. Lost or late, you keep only part of the finds. Grades run S to D.'],
+];
+
+function dim(ctx, alpha = 0.78) {
+  ctx.fillStyle = `rgba(4,7,15,${alpha})`;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+}
+
+function drawHowTo(ctx, x, y, w, h) {
+  drawPanel(ctx, x, y, w, h, 'HOW TO PLAY');
+  ctx.save();
+  let cy = y + 34;
+  for (const [head, body] of HOW_TO_PLAY) {
+    ctx.font = font(13, { bold: true });
+    ctx.fillStyle = INK.gold;
+    ctx.fillText(head, x + 18, cy);
+    ctx.font = font(14);
+    ctx.fillStyle = INK.cream;
+    const lines = wrapText(ctx, body, w - 160);
+    lines.forEach((l, i) => ctx.fillText(l, x + 140, cy + i * 18));
+    cy += Math.max(1, lines.length) * 18 + 12;
+  }
+  ctx.restore();
+}
+
+export function drawTitle(ctx, seed, time) {
+  dim(ctx, 0.55);
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.font = font(15, { bold: true });
+  ctx.fillStyle = INK.goldDim;
+  ctx.fillText('A   S U R V E Y   O F   T H E   U N C H A R T E D', VIEW_W / 2, 92);
+  ctx.font = font(60, { bold: true });
+  ctx.fillStyle = INK.cream;
+  ctx.shadowColor = 'rgba(255,180,80,0.5)';
+  ctx.shadowBlur = 24;
+  ctx.fillText('Atlas of the Ember Reach', VIEW_W / 2, 158);
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = INK.gold;
+  ctx.beginPath();
+  ctx.moveTo(VIEW_W / 2 - 300, 180);
+  ctx.lineTo(VIEW_W / 2 + 300, 180);
+  ctx.stroke();
+  ctx.font = font(18, { italic: true });
+  ctx.fillStyle = INK.creamDim;
+  ctx.fillText('Fly the survey cutter LARK past the edge of the known chart. Every route has a price.', VIEW_W / 2, 210);
+  ctx.restore();
+  drawShip(ctx, { angle: -0.25, flame: 0.9, retro: 0 }, VIEW_W / 2 - 360, 132, 64, time, 'burn');
+  drawHowTo(ctx, 190, 246, 900, 430);
+  ctx.save();
+  ctx.textAlign = 'center';
+  const blink = 0.6 + Math.sin(time * 3) * 0.4;
+  ctx.font = font(22, { bold: true });
+  ctx.fillStyle = `rgba(224,187,108,${blink})`;
+  ctx.fillText('PRESS ENTER OR CLICK TO CAST OFF', VIEW_W / 2, 716);
+  ctx.font = font(14, { mono: true });
+  ctx.fillStyle = INK.creamDim;
+  ctx.fillText(`sector seed ${seed}   ·   ← → choose another sector`, VIEW_W / 2, 744);
+  ctx.restore();
+  drawControlsStrip(ctx, 'ENTER cast off  ·  ← → sector seed  ·  in flight: H how to play  ·  C codex  ·  M sector chart  ·  P pause');
+}
+
+export function drawHelpOverlay(ctx) {
+  dim(ctx);
+  drawHowTo(ctx, 190, 150, 900, 430);
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.font = font(16, { bold: true });
+  ctx.fillStyle = INK.gold;
+  ctx.fillText('PRESS H OR ESC TO RETURN TO THE CHART', VIEW_W / 2, 620);
+  ctx.restore();
+}
+
+function regionOf(d) {
+  return TIER_BANDS[d.tier].name;
+}
+
+/** The codex: all 24 discoveries, found ones in full, the rest as rumours with a hint. */
+export function drawCodex(ctx, expedition) {
+  dim(ctx, 0.88);
+  ctx.save();
+  ctx.font = font(28, { bold: true });
+  ctx.fillStyle = INK.cream;
+  ctx.fillText('Codex of Discoveries', 30, 52);
+  ctx.font = font(16, { bold: true, mono: true });
+  ctx.fillStyle = INK.scan;
+  ctx.fillText(`DISCOVERED ${expedition.found.length} / ${DISCOVERY_COUNT}   ·   WONDERS ${wondersFound(expedition)} / ${CONTRACT_WONDERS}   ·   CHARTED ${chartedCount(expedition)} BODIES`, 340, 50);
+  ctx.restore();
+  const cols = 4;
+  const cw = 228;
+  const ch = 110;
+  const gx = 30;
+  const gy = 76;
+  DISCOVERIES.forEach((d, i) => {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    const x = gx + col * (cw + 8);
+    const y = gy + row * (ch + 4);
+    const f = expedition.found.find((ff) => ff.id === d.id);
+    const color = RARITY[d.rarity].color;
+    ctx.save();
+    ctx.fillStyle = f ? 'rgba(14,20,38,0.95)' : 'rgba(10,14,26,0.8)';
+    ctx.fillRect(x, y, cw, ch);
+    ctx.strokeStyle = f ? color : 'rgba(224,187,108,0.25)';
+    ctx.lineWidth = f ? 2 : 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, cw - 1, ch - 1);
+    ctx.font = font(10, { bold: true });
+    ctx.fillStyle = color;
+    ctx.fillText(`${RARITY[d.rarity].label}${RARITY[d.rarity].wonder ? ' · WONDER' : ''}`, x + 10, y + 16);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = INK.goldDim;
+    ctx.fillText(`#${String(i + 1).padStart(2, '0')}`, x + cw - 10, y + 16);
+    ctx.textAlign = 'left';
+    // The host world's portrait in the card's corner (a dashed blank while still uncharted).
+    const px = x + cw - 32;
+    const py = y + ch - 32;
+    const host = f ? expedition.sector.bodies.find((b) => b.id === f.bodyId) : null;
+    if (host) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x + cw - 72, y + 44, 70, ch - 46);
+      ctx.clip();
+      const stellar = host.kind === 'star' || host.kind === 'pulsar';
+      drawBody(ctx, host, px, py, stellar ? 10 : host.look?.rings ? 13 : 18, expedition.time);
+      ctx.restore();
+    } else {
+      ctx.strokeStyle = 'rgba(243,231,200,0.18)';
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath();
+      ctx.arc(px, py, 16, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    if (f) {
+      ctx.font = font(15, { bold: true, italic: true });
+      ctx.fillStyle = INK.cream;
+      ctx.fillText(d.name, x + 10, y + 36);
+      ctx.font = font(11, { bold: true });
+      ctx.fillStyle = INK.good;
+      wrapText(ctx, d.effectText, cw - 76).slice(0, 3).forEach((l, k) => ctx.fillText(l, x + 10, y + 54 + k * 14));
+      ctx.font = font(11, { italic: true });
+      ctx.fillStyle = INK.creamDim;
+      const where = host && host.name !== d.name && host.name.length < 14 ? ` · ${host.name}` : '';
+      ctx.fillText(`Day ${Math.floor(f.day)}${where} · +${d.value}₡`, x + 10, y + ch - 10);
+    } else {
+      ctx.font = font(15, { bold: true });
+      ctx.fillStyle = 'rgba(243,231,200,0.35)';
+      ctx.fillText('? ? ?  uncharted', x + 10, y + 38);
+      ctx.font = font(11, { italic: true });
+      ctx.fillStyle = 'rgba(243,231,200,0.5)';
+      ctx.fillText(`Rumoured in ${regionOf(d).toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}`, x + 10, y + 60);
+      ctx.fillText(d.where === 'surface' ? 'Needs a rover landing' : 'Orbital deep scan', x + 10, y + 76);
+    }
+    ctx.restore();
+  });
+  drawLogPanel(ctx, expedition.log, 980, 86, 286, 670);
+  drawControlsStrip(ctx, 'C or ESC return to the chart  ·  found discoveries show their effect, the rest where they are rumoured');
+}
+
+/** The whole sector at once, with a legend. */
+export function drawChartOverlay(ctx, expedition, time) {
+  dim(ctx, 0.9);
+  ctx.save();
+  ctx.font = font(26, { bold: true });
+  ctx.fillStyle = INK.cream;
+  ctx.fillText('Sector Chart', 30, 46);
+  ctx.font = font(14, { italic: true });
+  ctx.fillStyle = INK.creamDim;
+  ctx.fillText('The further from Beacon Hollow, the rarer the finds. The Veil guards the Outer Reach.', 230, 44);
+  ctx.restore();
+  drawPanel(ctx, 20, 66, 1240, 700, null);
+  drawSectorPlate(ctx, expedition, CHART_PLATE, time, { detail: true });
+  drawControlsStrip(ctx, 'CLICK a star or station to plot a course  ·  M or ESC return  ·  orange line: route flown  ·  dashed ring: range at the current drive');
+}
+
+/** Where the sector chart (M) draws its plate: main.js turns clicks on it into courses. */
+export const CHART_PLATE = { x: 30, y: 76, w: 1220, h: 680 };
+
+const ENDING_TITLE = {
+  returned: 'Survey Filed at Beacon Hollow',
+  late: 'Contract Lapsed: Day 45 Passed',
+  lost: 'Hull Breached: Black Box Recovered',
+  stranded: 'Tanks Dry: Adrift in the Reach',
+};
+
+/** The results screen: grade, score lines, route flown and every find. */
+export function drawResults(ctx, expedition, time) {
+  const end = expedition.ending;
+  dim(ctx, 0.9);
+  ctx.save();
+  ctx.font = font(15, { bold: true });
+  ctx.fillStyle = INK.goldDim;
+  ctx.fillText('EXPEDITION RESULT', 30, 36);
+  ctx.font = font(32, { bold: true });
+  ctx.fillStyle = end.reason === 'returned' ? INK.cream : INK.warn;
+  ctx.fillText(ENDING_TITLE[end.reason], 30, 74);
+  ctx.restore();
+
+  drawPanel(ctx, 20, 100, 400, 360, 'SURVEY SCORE');
+  ctx.save();
+  ctx.font = font(96, { bold: true });
+  ctx.fillStyle = end.grade === 'S' || end.grade === 'A' ? RARITY.legendary.color : INK.cream;
+  ctx.fillText(end.grade, 40, 210);
+  ctx.font = font(40, { bold: true, mono: true });
+  ctx.fillStyle = INK.cream;
+  ctx.fillText(String(end.score), 150, 170);
+  ctx.font = font(13, { bold: true });
+  ctx.fillStyle = INK.goldDim;
+  ctx.fillText('POINTS', 152, 194);
+  ctx.font = font(14, { mono: true });
+  end.lines.forEach((l, i) => {
+    const y = 252 + i * 26;
+    ctx.fillStyle = INK.creamDim;
+    ctx.fillText(l.label, 40, y);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = l.value > 0 ? INK.good : 'rgba(243,231,200,0.4)';
+    ctx.fillText(`+${l.value}`, 400, y);
+    ctx.textAlign = 'left';
+  });
+  ctx.font = font(13, { italic: true });
+  ctx.fillStyle = INK.creamDim;
+  const L = expedition.ledger;
+  ctx.fillText(`Day ${Math.floor(end.day)} · ${Math.round(L.fuelBurned)} fuel burned · ${Math.round(L.hullLost)} hull lost`, 40, 400);
+  ctx.fillText(`Flown: ${Math.round(L.distance.burn)} on BURN, ${Math.round(L.distance.drift)} on DRIFT`, 40, 420);
+  if (end.keep < 1) ctx.fillText(`Only ${Math.round(end.keep * 100)}% of the find value reached home.`, 40, 440);
+  ctx.restore();
+
+  drawPanel(ctx, 436, 100, 824, 400, 'ROUTE TRAVELLED');
+  drawSectorPlate(ctx, expedition, { x: 446, y: 112, w: 804, h: 380 }, time, { detail: true });
+
+  drawPanel(ctx, 20, 520, 830, 236, `FINDS  ${expedition.found.length} / ${DISCOVERY_COUNT}`);
+  drawLogPanel(ctx, expedition.log, 866, 520, 394, 236);
+  ctx.save();
+  const finds = expedition.found.map((f) => ({ f, d: discoveryById(f.id) })).sort((a, b) => RARITY[b.d.rarity].rank - RARITY[a.d.rarity].rank);
+  finds.slice(0, 14).forEach(({ f, d }, i) => {
+    const col = i % 2;
+    const row = Math.floor(i / 2);
+    const x = 40 + col * 405;
+    const y = 548 + row * 29;
+    ctx.fillStyle = RARITY[d.rarity].color;
+    ctx.beginPath();
+    ctx.moveTo(x, y - 5);
+    ctx.lineTo(x + 6, y + 1);
+    ctx.lineTo(x, y + 7);
+    ctx.lineTo(x - 6, y + 1);
+    ctx.fill();
+    ctx.font = font(15, { bold: true, italic: true });
+    ctx.fillText(d.name, x + 14, y + 6);
+    ctx.font = font(12, { mono: true });
+    ctx.fillStyle = INK.creamDim;
+    ctx.fillText(`D${Math.floor(f.day)} +${d.value}₡`, x + 300, y + 6);
+  });
+  if (finds.length === 0) {
+    ctx.font = font(16, { italic: true });
+    ctx.fillStyle = INK.creamDim;
+    ctx.fillText('No discoveries were logged on this run.', 40, 570);
+  }
+  ctx.restore();
+  drawControlsStrip(ctx, 'ENTER new expedition on the next sector  ·  R fly this sector again  ·  C codex');
+}
