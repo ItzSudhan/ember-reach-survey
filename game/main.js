@@ -2,8 +2,8 @@
 // loop, routes keys and clicks to the current screen (title, flight, surface, help, codex,
 // chart, result) and, with ?shot=<scene>&seed=<n>, freezes a seeded scene for screenshots.
 import { createExpedition, stepExpedition, selectTarget, clearTarget, engage, toggleDriveMode, scan, land, liftOff, refuelAndRepair, fileSurvey } from './expedition.js';
-import { createCamera, followShip, drawFlightChart, screenToWorld, worldToScreen, bodyScreenRadius, VIEW_W, VIEW_H } from './star-chart.js';
 import { drawFlightHud, drawCallout, drawControlsStrip, drawTopBar, drawReadout, drawLogPanel, LAYOUT } from './hud.js';
+import { createCamera, followShip, drawFlightChart, screenToWorld, worldToScreen, bodyScreenRadius, VIEW_W, VIEW_H } from './star-chart.js';
 import { drawSurface, drawRoverPanel, SURFACE_CONTROLS } from './surface-view.js';
 import { drawTitle, drawHelpOverlay, drawCodex, drawChartOverlay, drawResults } from './screens.js';
 import { createInput } from './input.js';

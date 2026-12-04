@@ -2,10 +2,10 @@
 // Checks the sector, the fuel and day accounting, discoveries and their effects, and that
 // every run reaches a scored ending. Run: node tests/expedition-autopilot.test.mjs
 import assert from 'node:assert/strict';
-import { createExpedition, selectTarget, engage, stepExpedition, applyDiscovery, wondersFound } from '../game/src/expedition.js';
-import { createCaptain, runCaptain } from '../game/src/autopilot-captain.js';
-import { DISCOVERIES, discoveryById } from '../game/src/discovery-table.js';
-import { planRoute, DRIVE_MODES, rangeFor } from '../game/src/route-planner.js';
+import { createExpedition, selectTarget, engage, stepExpedition, applyDiscovery, wondersFound } from '../game/expedition.js';
+import { createCaptain, runCaptain } from '../game/autopilot-captain.js';
+import { DISCOVERIES, discoveryById } from '../game/discovery-table.js';
+import { planRoute, DRIVE_MODES, rangeFor } from '../game/route-planner.js';
 
 let checks = 0;
 const check = (cond, msg) => {

@@ -2,10 +2,10 @@
 // day, credits, discoveries, wonders), the captain's log, the fuel ledger with the price of
 // the way home, the route planner's BURN and DRIFT prices, the scan readout, the sector
 // minimap, the context prompt, the discovery callout and the controls strip.
+import { drawSectorPlate, worldToScreen, calloutBox, VIEW_W, VIEW_H } from './star-chart.js';
 import { INK, font, drawPanel, wrapText, drawGauge } from './palette.js';
 import { RARITY, discoveryById, DISCOVERY_COUNT, CONTRACT_WONDERS } from './discovery-table.js';
 import { DRIVE_MODES } from './route-planner.js';
-import { drawSectorPlate, worldToScreen, calloutBox, VIEW_W, VIEW_H } from './star-chart.js';
 import { wondersFound, routeHome } from './expedition.js';
 import { scanRanges } from './scanner.js';
 import { drawBody } from './planet-painter.js';

@@ -2,9 +2,9 @@
 // a rare-or-better orbital find made with the tank part-empty (the cover), a landing that
 // reaches an uncommon-or-better surface find (the surface shot) and a strong finished run
 // (the result). Run: node tools/find-shot-seeds.mjs [from] [to]
-import { createExpedition, stepExpedition, wondersFound } from '../game/src/expedition.js';
-import { createCaptain, captainControls } from '../game/src/autopilot-captain.js';
-import { RARITY, discoveryById } from '../game/src/discovery-table.js';
+import { createExpedition, stepExpedition, wondersFound } from '../game/expedition.js';
+import { createCaptain, captainControls } from '../game/autopilot-captain.js';
+import { RARITY, discoveryById } from '../game/discovery-table.js';
 
 const from = Number(process.argv[2] ?? 1);
 const to = Number(process.argv[3] ?? 30);

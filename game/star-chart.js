@@ -3,9 +3,9 @@
 // body with its name and survey mark, the BURN and DRIFT range rings, the priced route line,
 // scan pulses, the drift trail and the LARK. Also the whole-sector plate used by the
 // minimap, the chart overlay and the results screen.
-import { INK, font } from './palette.js';
 import { drawBody, hexAlpha } from './planet-painter.js';
 import { drawShip, drawTrail, drawVelocityTick } from './ship-painter.js';
+import { INK, font } from './palette.js';
 import { createRng, createValueNoise } from './seeded-random.js';
 import { TIER_BANDS } from './sector-generator.js';
 import { rangeFor, DRIVE_MODES } from './route-planner.js';

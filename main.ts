@@ -1,8 +1,8 @@
 // Hands in Atlas of the Ember Reach (Node 22, standard library only). The game is game/: plain
-// static files a desktop browser opens offline, an index.html and its canvas ES modules under
-// game/src, one file per system (sector-generator, orbital-drift, thrust-model, fuel-ledger,
+// static files a desktop browser opens offline, an index.html and its canvas ES modules beside
+// it, one file per system (sector-generator, orbital-drift, thrust-model, fuel-ledger,
 // route-planner, scanner, discovery-table, captains-log, expedition, planet-surface, rover,
-// star-chart, hud, ...), with no library and no network request. This program copies game/ and
+// hud, star-chart, planet-painter, ship-painter, ...), with no library and no network request. This program copies game/ and
 // the four screenshots/ (real headless-Chrome renders of the game's ?shot= scenes, made by
 // tools/take-shots.mjs; the first by name is the cover) to /output, and writes
 // /output/dossier.json, the summary the judge reads, with the vendored make.fun library.
