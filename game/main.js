@@ -29,11 +29,44 @@ const game = {
   paused: false,
   frozen: false,
   strain: 0, // 0..1: how hard a hazard is shaking the LARK right now
+  newBest: false, // the survey just filed beat this browser's best on the sector
 };
+
+// The best survey filed on each sector, kept in this browser only (a convenience: the game
+// plays the same without it, in a private window or with storage blocked).
+const BEST_KEY = 'atlas-of-the-ember-reach:best';
+
+function loadBests() {
+  try {
+    return JSON.parse(localStorage.getItem(BEST_KEY) ?? '{}') ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function bestFor(seed) {
+  const b = loadBests()[seed];
+  return b && Number.isFinite(b.score) ? b : null;
+}
+
+/** Records a filed survey; returns true when it is the best this browser has seen on the sector. */
+function recordSurvey(seed, ending) {
+  const before = bestFor(seed);
+  if (before && before.score >= ending.score) return false;
+  try {
+    const all = loadBests();
+    all[seed] = { score: ending.score, grade: ending.grade };
+    localStorage.setItem(BEST_KEY, JSON.stringify(all));
+  } catch {
+    // Storage blocked: the record simply is not kept.
+  }
+  return true;
+}
 
 function newExpedition(seed) {
   game.seed = seed;
   game.expedition = createExpedition(seed);
+  game.newBest = false;
   const ship = game.expedition.ship;
   // Start already looking out from Beacon Hollow toward the Reach (see cameraFocus).
   game.camera = createCamera(ship.x + 350, ship.y, 0.6);
@@ -276,6 +309,7 @@ function update(dt) {
   if (exp.ending) {
     game.screen = 'result';
     game.overlay = null;
+    game.newBest = recordSurvey(exp.seed, exp.ending);
   }
 }
 
@@ -325,11 +359,11 @@ function draw() {
   const exp = game.expedition;
   if (game.screen === 'title') {
     drawFlightChart(ctx, exp, game.camera, game.time);
-    drawTitle(ctx, game.seed, game.time);
+    drawTitle(ctx, game.seed, game.time, game.frozen ? null : bestFor(game.seed));
   } else if (game.screen === 'result') {
     drawFlightChart(ctx, exp, game.camera, game.time);
     if (game.overlay === 'codex') drawCodex(ctx, exp);
-    else drawResults(ctx, exp, game.time);
+    else drawResults(ctx, exp, game.time, { newBest: game.newBest });
   } else if (exp.mode === 'surface') {
     drawSurface(ctx, exp, game.time);
     drawTopBar(ctx, exp);

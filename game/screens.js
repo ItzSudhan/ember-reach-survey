@@ -43,7 +43,8 @@ function drawHowTo(ctx, x, y, w, h) {
   ctx.restore();
 }
 
-export function drawTitle(ctx, seed, time) {
+/** best: { grade, score } of the best survey filed on this sector in this browser, or null. */
+export function drawTitle(ctx, seed, time, best = null) {
   dim(ctx, 0.55);
   ctx.save();
   // The chart behind the masthead sinks further, so the name reads clean.
@@ -84,7 +85,8 @@ export function drawTitle(ctx, seed, time) {
   ctx.fillText('PRESS ENTER OR CLICK TO CAST OFF', VIEW_W / 2, 716);
   ctx.font = font(14, { mono: true });
   ctx.fillStyle = INK.creamDim;
-  ctx.fillText(`sector seed ${seed}   ·   ← → choose another sector`, VIEW_W / 2, 744);
+  const record = best ? `   ·   best here: ${best.grade} ${best.score}` : '';
+  ctx.fillText(`sector seed ${seed}${record}   ·   ← → choose another sector`, VIEW_W / 2, 744);
   ctx.restore();
   drawControlsStrip(ctx, 'ENTER cast off  ·  ← → sector seed  ·  in flight: H how to play  ·  C codex  ·  M sector chart  ·  P pause');
 }
@@ -213,13 +215,17 @@ const ENDING_TITLE = {
 };
 
 /** The results screen: grade, score lines, route flown and every find. */
-export function drawResults(ctx, expedition, time) {
+export function drawResults(ctx, expedition, time, { newBest = false } = {}) {
   const end = expedition.ending;
   dim(ctx, 0.9);
   ctx.save();
   ctx.font = font(15, { bold: true });
   ctx.fillStyle = INK.goldDim;
   ctx.fillText('EXPEDITION RESULT', 30, 36);
+  if (newBest) {
+    ctx.fillStyle = RARITY.legendary.color;
+    ctx.fillText(`✦ BEST SURVEY OF SECTOR ${expedition.seed} SO FAR`, 220, 36);
+  }
   ctx.font = font(32, { bold: true });
   ctx.fillStyle = end.reason === 'returned' ? INK.cream : INK.warn;
   ctx.fillText(ENDING_TITLE[end.reason], 30, 74);
