@@ -11,7 +11,7 @@ import { drawShip } from './ship-painter.js';
 import { drawBody } from './planet-painter.js';
 
 export const HOW_TO_PLAY = [
-  ['PLOT', 'Click any world, station or point of the chart, a chevron at its edge, or a star on the sector chart (M). The planner prices the trip before you commit: fuel, days, hull lost to hazards, and whether you could still get home.'],
+  ['PLOT', 'Point at a world to see its fuel price; click it (or a station, a point, an edge chevron, a star on the sector chart M). The planner prices the trip before you commit: fuel, days, hull lost to hazards, and whether you could still get home.'],
   ['BURN OR DRIFT', 'BURN is fast and thirsty, DRIFT slow and frugal. F switches, SPACE engages. The two rings round the LARK show how far the tank reaches in each.'],
   ['SCAN', 'E sends a pulse. The wave charts what it touches; worlds inside the inner ring give up their hidden trait and their discovery. A plain world may hear an ECHO: a teal wedge where an unread find lies.'],
   ['DISCOVER', 'Finds change the next move: comet ice and gas skims refill the tank and widen the range ring, buoys and arks chart hidden worlds, the Veil Lens opens the nebula wall.'],
