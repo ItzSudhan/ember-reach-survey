@@ -295,8 +295,10 @@ function drawOrbits(ctx, camera, sector) {
 
 /** Screen radius of a body: true to scale, but never too small to read as a place. */
 export function bodyScreenRadius(body, zoom) {
-  const min = body.kind === 'moon' ? 4 : body.kind === 'star' || body.kind === 'pulsar' ? 9 : 7;
-  return Math.max(min, body.radius * zoom);
+  // Like a printed atlas, worlds are drawn a little larger than their orbits would allow.
+  const stellar = body.kind === 'star' || body.kind === 'pulsar';
+  const min = body.kind === 'moon' ? 4 : stellar ? 9 : 8;
+  return Math.max(min, body.radius * zoom * (stellar ? 1 : 1.3));
 }
 
 function surveyMark(ctx, expedition, body, x, y, r) {
@@ -526,6 +528,18 @@ function drawPulses(ctx, expedition, camera) {
     ctx.beginPath();
     ctx.arc(p.x, p.y, Math.min(r, pulse.deepR * camera.zoom), 0, Math.PI * 2);
     ctx.stroke();
+    // Name the wave where it can be read: on the ring, toward the open middle of the chart.
+    const lp = ringLabelPoint(p.x, p.y, r);
+    if (lp && fade > 0.3 && r > 60) {
+      ctx.font = font(12, { bold: true });
+      const text = `SCAN PULSE  ·  ${pulse.found} READ  ·  ${pulse.charted} NEWLY CHARTED`;
+      const w = ctx.measureText(text).width + 12;
+      ctx.fillStyle = `rgba(6,20,24,${0.85 * fade})`;
+      ctx.fillRect(lp.x - w / 2, lp.y + 12, w, 18);
+      ctx.fillStyle = `rgba(95,240,210,${fade})`;
+      ctx.textAlign = 'center';
+      ctx.fillText(text, lp.x, lp.y + 25);
+    }
     ctx.restore();
   }
 }
@@ -548,7 +562,7 @@ export function drawFlightChart(ctx, expedition, camera, time) {
   drawTrail(ctx, ship.trail, toScreen);
   const p = toScreen(ship.x, ship.y);
   drawVelocityTick(ctx, ship, p.x, p.y, camera.zoom);
-  drawShip(ctx, ship, p.x, p.y, 40, time, expedition.course?.mode ?? 'burn');
+  drawShip(ctx, ship, p.x, p.y, 50, time, expedition.course?.mode ?? 'burn');
 }
 
 /** The scan's deep-read radius around the ship, shown faintly while a target is picked. */

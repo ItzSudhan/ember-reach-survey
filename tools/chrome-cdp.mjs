@@ -65,9 +65,14 @@ export async function launch({ width = 1280, height = 800, port = 8139, debugPor
       }
       if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') errors.push(msg.params.entry.text);
     };
-    const send = (method, params = {}) => new Promise((res, rej) => {
+    // Every call gets an answer or a timeout: a call lost in a navigation must not hang the run.
+    const send = (method, params = {}, timeoutMs = 45000) => new Promise((res, rej) => {
       const n = ++id;
-      pending.set(n, { res, rej });
+      const timer = setTimeout(() => {
+        pending.delete(n);
+        rej(new Error(`${method} timed out`));
+      }, timeoutMs);
+      pending.set(n, { res: (v) => { clearTimeout(timer); res(v); }, rej: (e) => { clearTimeout(timer); rej(e); } });
       ws.send(JSON.stringify({ id: n, method, params }));
     });
     await send('Runtime.enable');
@@ -76,11 +81,18 @@ export async function launch({ width = 1280, height = 800, port = 8139, debugPor
     await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url: base + query });
     await send('Page.bringToFront');
-    const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result.value;
-    await waitFor(() => evaluate('document.readyState === "complete"'), 20000, 'page load');
+    const evaluate = async (expression, timeoutMs = 20000) => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, timeoutMs)).result.value;
+    await waitFor(() => evaluate('document.readyState === "complete"'), 90000, 'page load');
     return {
+      /** Loads another query of the game in this same tab (one renderer, one warm GPU context). */
+      async goto(nextQuery) {
+        await send('Page.navigate', { url: base + nextQuery });
+        await sleep(200);
+        await waitFor(() => evaluate(`location.search === ${JSON.stringify(nextQuery)} && document.readyState === "complete"`), 90000, `load of ${nextQuery}`);
+      },
       errors,
       logs,
+      send,
       evaluate,
       waitFor: (expr, ms = 30000) => waitFor(() => evaluate(expr), ms, expr),
       async key(code, key = code, holdMs = 0) {
@@ -105,9 +117,10 @@ export async function launch({ width = 1280, height = 800, port = 8139, debugPor
           }
         }
       },
-      close: () => {
+      // Park the tab on a blank page (stopping the game's loop) and let go of it.
+      async close() {
+        await send('Page.navigate', { url: 'about:blank' }).catch(() => null);
         ws.close();
-        return fetch(`http://127.0.0.1:${debugPort}/json/close/${info.id}`).catch(() => null);
       },
     };
   }

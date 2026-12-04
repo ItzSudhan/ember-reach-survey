@@ -5,15 +5,19 @@
 import assert from 'node:assert/strict';
 import { launch } from '../tools/chrome-cdp.mjs';
 
+const started = Date.now();
+const step = (what) => console.error(`  ${((Date.now() - started) / 1000).toFixed(1).padStart(5)}s  ${what}`);
+
 const chrome = await launch({ port: 8141, debugPort: 9341 });
 const problems = [];
 try {
+  step('chrome up');
   const page = await chrome.open('?seed=28');
   await chrome.sleep(800);
   await page.key('Enter');
   await chrome.sleep(400);
-  const state = () => page.evaluate('document.title');
-  assert.ok((await state()).includes('Atlas'), 'page title');
+  assert.ok((await page.evaluate('document.title')).includes('Atlas'), 'page title');
+  step('cast off');
   // Click the planet nearest the middle of the chart to plot a course, then engage.
   await page.click(640, 300);
   await chrome.sleep(300);
@@ -22,24 +26,30 @@ try {
   await chrome.sleep(1500);
   await page.key('KeyE');
   await chrome.sleep(1200);
+  step('course engaged and scanned');
   await page.key('KeyW', 'w', 600);
   await page.key('KeyA', 'a', 300);
   await page.key('KeyS', 's', 400);
+  step('hand flown');
   for (const k of ['KeyC', 'KeyC', 'KeyM', 'KeyM', 'KeyH', 'KeyH']) {
     await page.key(k);
     await chrome.sleep(250);
   }
+  step('codex, chart and help opened and closed');
   await page.key('KeyE');
   await chrome.sleep(1500);
   problems.push(...page.errors.map((e) => `play: ${e}`));
-  page.close();
+  page.errors.length = 0;
 
+  // Every screenshot scene, loaded in the same tab one after another.
   for (const scene of ['title', 'cover', 'surface', 'codex', 'chart', 'result']) {
-    const shot = await chrome.open(`?shot=${scene}&seed=28`);
-    await shot.waitFor('document.body.dataset.ready === "yes"', 60000);
-    problems.push(...shot.errors.map((e) => `${scene}: ${e}`));
-    shot.close();
+    await page.goto(`?shot=${scene}&seed=28`);
+    await page.waitFor('document.body.dataset.ready === "yes"', 60000);
+    problems.push(...page.errors.map((e) => `${scene}: ${e}`));
+    page.errors.length = 0;
+    step(`shot scene ${scene}`);
   }
+  await page.close();
 } finally {
   await chrome.close();
 }

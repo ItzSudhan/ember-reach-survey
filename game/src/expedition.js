@@ -312,10 +312,13 @@ function stepFlight(expedition, dt, controls) {
     if (Math.hypot(last.x - ship.x, last.y - ship.y) > 12) expedition.track.push({ x: ship.x, y: ship.y, day: ledger.day });
   }
   applyHazards(expedition, dt);
-  stepPulses(expedition, dt, (body, depth) => {
-    if (depth === 'deep') deepScan(expedition, body);
-    else if (!body.charted) {
+  stepPulses(expedition, dt, (body, depth, pulse) => {
+    if (depth === 'deep') {
+      if (body.kind !== 'station') pulse.found += 1;
+      deepScan(expedition, body);
+    } else if (!body.charted) {
       body.charted = true;
+      pulse.charted += 1;
       expedition.flashes.push({ x: body.x, y: body.y, t: 0, bodyId: body.id });
     }
   });

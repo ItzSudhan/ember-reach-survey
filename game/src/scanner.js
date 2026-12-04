@@ -18,7 +18,7 @@ export function firePulse(expedition) {
   if (expedition.scanCooldown > 0) return null;
   const { ship } = expedition;
   const ranges = scanRanges(expedition);
-  const pulse = { x: ship.x, y: ship.y, r: 0, chartR: ranges.chart, deepR: ranges.deep, touched: new Set(), age: 0, found: 0 };
+  const pulse = { x: ship.x, y: ship.y, r: 0, chartR: ranges.chart, deepR: ranges.deep, touched: new Set(), age: 0, found: 0, charted: 0 };
   expedition.pulses.push(pulse);
   expedition.scanCooldown = SCAN_COOLDOWN;
   return pulse;

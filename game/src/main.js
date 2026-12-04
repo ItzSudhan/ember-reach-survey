@@ -222,7 +222,12 @@ const shot = params.get('shot');
 if (shot) {
   // A seeded scene for the screenshots: the game's own state, built by playing it, then
   // frozen and drawn once (a still frame needs no loop).
-  Object.assign(game, buildShotScene(shot, game.seed));
+  const options = {
+    find: params.get('find'),
+    zoom: params.has('zoom') ? Number(params.get('zoom')) : undefined,
+    day: params.has('day') ? Number(params.get('day')) : undefined,
+  };
+  Object.assign(game, buildShotScene(shot, game.seed, options));
   game.frozen = true;
   draw();
   window.addEventListener('resize', draw);
