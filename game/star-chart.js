@@ -912,14 +912,22 @@ export function drawFlightChart(ctx, expedition, camera, time, { markers = false
   drawVoyage(ctx, expedition, camera);
   drawRoute(ctx, expedition, camera, tag);
   const toScreen = (x, y) => worldToScreen(camera, x, y);
-  drawTrail(ctx, ship.trail, toScreen);
+  // Edge markers take their places first (they are drawn last, over everything); then the
+  // trail's and the drift vector's names each claim a free box in the open chart.
+  if (markers) placeEdgeMarkers(ctx, expedition, camera);
+  else edgeMarkers = [];
+  const claim = (x0, y0, x1, y1) => {
+    if (x0 < OPEN_CHART.x0 || x1 > OPEN_CHART.x1 || y0 < OPEN_CHART.y0 || y1 > OPEN_CHART.y1) return false;
+    if (overlapsBlock(x0, y0, x1, y1) || coversName(x0, y0, x1, y1)) return false;
+    labelBlocks.push({ x0, y0, x1, y1 });
+    return true;
+  };
+  drawTrail(ctx, ship.trail, toScreen, claim);
   const p = toScreen(ship.x, ship.y);
-  const labelFits = (x0, y0, x1, y1) => !overlapsBlock(x0, y0, x1, y1) && !coversName(x0, y0, x1, y1);
-  drawVelocityTick(ctx, ship, p.x, p.y, camera.zoom, labelFits);
+  drawVelocityTick(ctx, ship, p.x, p.y, camera.zoom, claim);
   // The LARK is drawn at a fixed screen length, larger than its scale, so it reads at any zoom.
   drawShip(ctx, ship, p.x, p.y, SHIP_SCREEN_LENGTH, time, expedition.course?.mode ?? 'burn');
-  if (markers) drawEdgeMarkers(ctx, expedition, camera);
-  else edgeMarkers = [];
+  drawEdgeMarkers(ctx);
 }
 
 const SHIP_SCREEN_LENGTH = 62;
@@ -939,7 +947,7 @@ export function edgeMarkerHits() {
  * Stars and stations beyond the frame but within DRIFT reach of the fuel aboard get a chevron on
  * the edge of the open chart, with name and distance: somewhere to go, even from an empty view.
  */
-function drawEdgeMarkers(ctx, expedition, camera) {
+function placeEdgeMarkers(ctx, expedition, camera) {
   edgeMarkers = [];
   const { ship, sector, ledger } = expedition;
   const reach = Math.max(rangeFor(ledger, 'drift'), 600);
@@ -976,10 +984,20 @@ function drawEdgeMarkers(ctx, expedition, camera) {
     if (crowded || edgeMarkers.length >= 4 || overlapsBlock(Math.min(box.x0, x - 12), Math.min(box.y0, y - 10), Math.max(box.x1, x + 12), Math.max(box.y1, y + 10))) continue;
     labelBlocks.push(box);
     const color = b.kind === 'station' ? INK.gold : b.scanned ? hexAlpha(b.star.color, 0.95) : INK.cream;
+    edgeMarkers.push({ x, y, body: b, box, a, label, color, tx, ty, w, right: dx > 0 });
+  }
+  ctx.restore();
+}
+
+/** Paints the markers placed this frame, over the LARK and everything else on the chart. */
+function drawEdgeMarkers(ctx) {
+  ctx.save();
+  ctx.font = font(11, { bold: true });
+  for (const m of edgeMarkers) {
     ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(a);
-    ctx.fillStyle = color;
+    ctx.translate(m.x, m.y);
+    ctx.rotate(m.a);
+    ctx.fillStyle = m.color;
     ctx.beginPath();
     ctx.moveTo(12, 0);
     ctx.lineTo(-4, -8);
@@ -988,12 +1006,11 @@ function drawEdgeMarkers(ctx, expedition, camera) {
     ctx.closePath();
     ctx.fill();
     ctx.restore();
-    ctx.textAlign = dx > 0 ? 'right' : 'left';
+    ctx.textAlign = m.right ? 'right' : 'left';
     ctx.fillStyle = 'rgba(6,10,21,0.7)';
-    ctx.fillRect(box.x0, box.y0, w, 15);
-    ctx.fillStyle = color;
-    ctx.fillText(label, tx, ty);
-    edgeMarkers.push({ x, y, body: b, box });
+    ctx.fillRect(m.box.x0, m.box.y0, m.w, 15);
+    ctx.fillStyle = m.color;
+    ctx.fillText(m.label, m.tx, m.ty);
   }
   ctx.restore();
 }

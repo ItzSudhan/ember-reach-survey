@@ -105,7 +105,7 @@ export function drawShip(ctx, ship, x, y, L, time, mode = 'burn') {
 }
 
 /** The drift trail: hot orange where the engine burned, faint blue where it coasted. */
-export function drawTrail(ctx, trail, toScreen) {
+export function drawTrail(ctx, trail, toScreen, fits = () => true) {
   if (trail.length < 2) return;
   ctx.save();
   ctx.lineCap = 'round';
@@ -135,15 +135,25 @@ export function drawTrail(ctx, trail, toScreen) {
     ctx.arc(pts[i].x, pts[i].y, 1 + f * 2.2, 0, Math.PI * 2);
     ctx.fill();
   }
-  // Name it once, a third of the way back, where it is still bright.
-  const k = Math.floor(pts.length * 0.62);
+  // Name it once, about a third of the way back where it is still bright, beside the first point
+  // of it where the name fits (`fits` tests a screen box), well clear of the LARK.
   const tip = pts[pts.length - 1];
-  if (pts.length > 12 && Math.hypot(pts[k].x - tip.x, pts[k].y - tip.y) > 70) {
+  if (pts.length > 12) {
     ctx.font = font(11, { bold: true, italic: true });
-    ctx.fillStyle = 'rgba(243,231,200,0.8)';
-    ctx.shadowColor = 'rgba(0,0,0,0.9)';
-    ctx.shadowBlur = 4;
-    ctx.fillText('DRIFT TRAIL', pts[k].x + 10, pts[k].y + 4);
+    const w = ctx.measureText('DRIFT TRAIL').width;
+    let spot = null;
+    for (const at of [0.62, 0.5, 0.74, 0.38]) {
+      const q = pts[Math.floor(pts.length * at)];
+      if (Math.hypot(q.x - tip.x, q.y - tip.y) < 70) continue;
+      spot = [q.x + 10, q.x - 10 - w].map((x) => ({ x, y: q.y + 4 })).find((s) => fits(s.x - 2, s.y - 11, s.x + w + 2, s.y + 3));
+      if (spot) break;
+    }
+    if (spot) {
+      ctx.fillStyle = 'rgba(243,231,200,0.8)';
+      ctx.shadowColor = 'rgba(0,0,0,0.9)';
+      ctx.shadowBlur = 4;
+      ctx.fillText('DRIFT TRAIL', spot.x, spot.y);
+    }
   }
   ctx.restore();
 }
