@@ -438,6 +438,7 @@ function drawBodies(ctx, expedition, camera, time, labelled) {
 }
 
 function drawFlashes(ctx, expedition, camera) {
+  const said = [];
   for (const f of expedition.flashes) {
     const p = worldToScreen(camera, f.x, f.y);
     const k = f.t / 3;
@@ -470,11 +471,14 @@ function drawFlashes(ctx, expedition, camera) {
     ctx.beginPath();
     ctx.arc(p.x, p.y, 10 + k * 30, 0, Math.PI * 2);
     ctx.stroke();
-    if (f.t < 2) {
+    // Worlds charted side by side by one pulse share a single word, not a pile of them.
+    const ty = p.y + 30 + k * 10;
+    if (f.t < 2 && !hitsAny(said, p.x - 30, ty - 10, p.x + 30, ty + 2)) {
+      said.push({ x0: p.x - 30, y0: ty - 10, x1: p.x + 30, y1: ty + 2 });
       ctx.fillStyle = `rgba(95,240,210,${1 - f.t / 2})`;
       ctx.font = font(11, { bold: true });
       ctx.textAlign = 'center';
-      ctx.fillText('CHARTED', p.x, p.y + 30 + k * 10);
+      ctx.fillText('CHARTED', p.x, ty);
     }
     ctx.restore();
   }

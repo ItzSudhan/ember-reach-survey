@@ -10,6 +10,9 @@ import { hexAlpha } from './planet-painter.js';
 
 const terrainCache = new Map();
 
+// The ground left open between the rover card and the log, where site labels must stay.
+const OPEN_GROUND = { x0: 316, x1: 964 };
+
 function parseColor(css) {
   const m = css.match(/hsl\(([-\d.]+),\s*([\d.]+)%,\s*([\d.]+)%\)/);
   if (!m) return [128, 128, 128];
@@ -356,23 +359,27 @@ function drawSites(ctx, surface, rover, time, now) {
     ctx.shadowBlur = 4;
     const label = site.done ? (site.kind === 'discovery' ? `✓ ${discoveryById(site.discoveryId).name}` : `✓ ${site.label}`) : site.kind === 'discovery' ? '▼ SURFACE SIGNAL ?' : site.label;
     const ly = site.y - (site.done && site.kind === 'discovery' ? 62 : 40);
+    // Labels slide sideways to stay on the open ground between the side panels.
+    const w = ctx.measureText(label).width + 16;
+    const lx = Math.max(OPEN_GROUND.x0 + w / 2, Math.min(OPEN_GROUND.x1 - w / 2, site.x));
     if (site.done && site.kind === 'discovery') {
       // A find's name on a dark slip, so it reads over the ground and the ring of its taking.
-      const w = ctx.measureText(label).width + 16;
       ctx.save();
       ctx.shadowBlur = 0;
       ctx.fillStyle = 'rgba(6,10,21,0.62)';
       ctx.beginPath();
-      ctx.roundRect(site.x - w / 2, ly - 16, w, 22, 6);
+      ctx.roundRect(lx - w / 2, ly - 16, w, 22, 6);
       ctx.fill();
       ctx.restore();
     }
-    ctx.fillText(label, site.x, ly);
+    ctx.fillText(label, lx, ly);
     if (!site.done) {
       const cost = Math.hypot(site.x - rover.x, site.y - rover.y) * BATTERY_PER_UNIT;
       ctx.font = font(12, { bold: true, mono: true });
       ctx.fillStyle = INK.creamDim;
-      ctx.fillText(`~${Math.ceil(cost)}% battery`, site.x, site.y + 48);
+      const text = `~${Math.ceil(cost)}% battery`;
+      const cw = ctx.measureText(text).width + 8;
+      ctx.fillText(text, Math.max(OPEN_GROUND.x0 + cw / 2, Math.min(OPEN_GROUND.x1 - cw / 2, site.x)), site.y + 48);
     }
     ctx.restore();
   }
