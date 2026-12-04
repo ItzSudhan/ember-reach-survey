@@ -2,7 +2,7 @@
 // Checks the sector, the fuel and day accounting, discoveries and their effects, and that
 // every run reaches a scored ending. Run: node tests/expedition-autopilot.test.mjs
 import assert from 'node:assert/strict';
-import { createExpedition, nearestFuel, plotWayHome, selectTarget, queueStop, dropLastStop, engage, scan, stepExpedition, applyDiscovery, wondersFound, leadsRunDown, STRANDED_GRACE, GRADES } from '../game/expedition.js';
+import { createExpedition, nearestFuel, plotWayHome, selectTarget, queueStop, dropLastStop, engage, scan, land, stepExpedition, applyDiscovery, wondersFound, leadsRunDown, STRANDED_GRACE, GRADES } from '../game/expedition.js';
 import { buyRumour, rumourPrice, fitTank, tankPrice, jobOffer, takeJob, JOB_MIN_DISTANCE } from '../game/station-trade.js';
 import { listenForEcho, rememberEcho, ECHO_SPREAD } from '../game/scanner.js';
 import { createCaptain, runCaptain } from '../game/autopilot-captain.js';
@@ -380,6 +380,17 @@ for (const seed of [1, 2, 3, 7, 42, 'reach']) {
   applyDiscovery(e, from, discoveryById('auroral-crown'), from.x, from.y);
   check(heard.hostId === last.id && e.echoes.length === count && heard.lead, 'the heard echo becomes the lead');
   check(e.found.at(-1).gain.lead?.hostId === last.id && e.log.entries.some((l) => l.text.startsWith('Its data agree with an echo already heard: a wonder')), 'with a bearing from the find');
+}
+
+// 3p. Landing on a world already read turns the readout back to it, with its surface signal.
+{
+  const e = createExpedition(37);
+  const world = e.sector.bodies.find((b) => b.landable && b.discoveryId && discoveryById(b.discoveryId).where === 'surface');
+  world.scanned = true;
+  e.docked = null;
+  e.orbiting = world;
+  e.readout = { title: 'elsewhere', bodyId: e.sector.home.id, t: 5 };
+  check(land(e) && e.mode === 'surface' && e.readout.bodyId === world.id && e.readout.signal && e.readout.t === 0, 'landing shows the world underfoot');
 }
 
 // 3n. With the tanks dry no course engages, and pressing SPACE again does not repeat the warning.
