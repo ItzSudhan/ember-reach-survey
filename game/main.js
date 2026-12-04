@@ -1,6 +1,7 @@
 // Boots the atlas: sizes the canvas to the window (a 1280x800 frame, letterboxed), runs the
 // loop, routes keys and clicks to the current screen (title, flight, surface, help, codex,
-// chart, result) and, with ?shot=<scene>&seed=<n>, freezes a seeded scene for screenshots.
+// chart, result), hurries the clock while T is held under way and, with
+// ?shot=<scene>&seed=<n>, freezes a seeded scene for screenshots.
 import { createExpedition, stepExpedition, selectTarget, plotWayHome, queueStop, dropLastStop, clearTarget, engage, toggleDriveMode, scan, land, liftOff, fileSurvey } from './expedition.js';
 import { refuelAndRepair, buyRumour, fitTank, takeJob } from './station-trade.js';
 import { drawFlightHud, drawCallout, drawControlsStrip, drawTopBar, drawReadout, drawLogPanel, LAYOUT } from './hud.js';
@@ -388,6 +389,7 @@ function update(dt) {
   }
   if (game.screen !== 'flight' || game.paused || game.overlay) {
     sound.engine(0); // the hum stops with the clock
+    exp.hurry = false;
     return;
   }
   // Holding T on a plotted course runs the clock HURRY times as fast, in as many whole steps, so

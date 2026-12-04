@@ -7,7 +7,7 @@ import { TIER_BANDS } from './sector-generator.js';
 import { drawSectorPlate } from './sector-plate.js';
 import { VIEW_W, VIEW_H } from './chart-camera.js';
 import { drawLogPanel, drawControlsStrip } from './hud.js';
-import { wondersFound, chartedCount } from './expedition.js';
+import { wondersFound, chartedCount, leadsRunDown } from './expedition.js';
 import { drawShip } from './ship-painter.js';
 import { drawBody, hexAlpha } from './planet-painter.js';
 
@@ -119,16 +119,6 @@ const HOST_WORDS = {
   ocean: 'an ocean world', hot: 'a scorched world', buoy: 'a drifting buoy', eddy: 'a time eddy', spindle: 'a crystal spindle',
   rogue: 'a starless rogue', pulsar: 'a pulsar', engine: 'a vast machine', orrery: 'a vast machine',
 };
-
-/** How many leads the survey's finds gave, and how many of their wonders it went on to find. */
-function leadsRunDown(expedition) {
-  const leads = expedition.found.map((f) => f.gain.lead).filter(Boolean);
-  const followed = leads.filter((lead) => {
-    const host = expedition.sector.bodies.find((b) => b.id === lead.hostId);
-    return host && expedition.found.some((f) => f.id === host.discoveryId);
-  });
-  return { given: leads.length, followed: followed.length };
-}
 
 /** What an uncharted find would pay, in a word or two, from its effect. */
 function rumouredPay(d) {

@@ -8,7 +8,7 @@ import { advanceOrbits } from './orbital-drift.js';
 import { createShip, applyManualThrust, integrateDrift, recordTrail, shipSpeed } from './thrust-model.js';
 import { createLedger, START_FUEL, START_HULL, spendFuel, addFuel, raiseTank, damageHull, repairHull, passDays, earnCredits, fuelPercent } from './fuel-ledger.js';
 import { planBothModes, planVoyage, engageCourse, stepCourse, SECONDS_PER_DAY, DRIVE_MODES, STORM_DPS, VEIL_DPS, MAX_STOPS, planRoute, rangeFor, reRouting } from './route-planner.js';
-import { firePulse, stepPulses, readBody, scanRanges, listenForEcho, rememberEcho, SCAN_DAYS } from './scanner.js';
+import { firePulse, stepPulses, readBody, scanRanges, listenForEcho, rememberEcho, compassBearing, SCAN_DAYS } from './scanner.js';
 import { createLog, writeLog } from './captains-log.js';
 import { discoveryById, isWonder, RARITY, DISCOVERY_COUNT, CONTRACT_WONDERS } from './discovery-table.js';
 import { generateSurface } from './planet-surface.js';
@@ -72,6 +72,16 @@ export function createExpedition(seed) {
 
 export function wondersFound(expedition) {
   return expedition.found.filter((f) => isWonder(discoveryById(f.id))).length;
+}
+
+/** How many leads the survey's finds gave, and how many of their wonders it went on to find. */
+export function leadsRunDown(expedition) {
+  const leads = expedition.found.map((f) => f.gain.lead).filter(Boolean);
+  const followed = leads.filter((lead) => {
+    const host = bodyById(expedition.sector, lead.hostId);
+    return host && expedition.found.some((f) => f.id === host.discoveryId);
+  });
+  return { given: leads.length, followed: followed.length };
 }
 
 export function chartedCount(expedition) {
@@ -350,8 +360,22 @@ export function applyDiscovery(expedition, body, discovery, x, y) {
       expedition.events.push({ type: 'lead' });
       writeLog(log, ledger.day, `Its data point to another wonder ~${gain.lead.dist} out to the ${echo.bearing}.`, 'info');
     } else {
-      const unread = expedition.sector.bodies.some((b) => b.discoveryId && !b.scanned && b !== body && isWonder(discoveryById(b.discoveryId)) && !expedition.found.some((f) => f.id === b.discoveryId));
-      writeLog(log, ledger.day, unread ? 'Its data agree with an echo already heard.' : 'Its data point nowhere new: no wonder is left unread.', 'info');
+      // Every unread wonder is already heard: the data agree with the nearest such echo, which
+      // becomes the lead (now with a true bearing from here).
+      const away = (b) => Math.hypot(b.x - body.x, b.y - body.y);
+      const heard = expedition.echoes
+        .map((h) => ({ h, host: bodyById(expedition.sector, h.hostId) }))
+        .filter(({ host }) => host && !host.scanned && host !== body && isWonder(discoveryById(host.discoveryId)) && !expedition.found.some((f) => f.id === host.discoveryId))
+        .sort((a, b) => away(a.host) - away(b.host))[0];
+      if (heard) {
+        heard.h.lead = true;
+        const bearing = compassBearing(Math.atan2(heard.host.y - body.y, heard.host.x - body.x));
+        gain.lead = { dist: Math.round(away(heard.host) / 50) * 50, bearing, hostId: heard.host.id };
+        expedition.events.push({ type: 'lead' });
+        writeLog(log, ledger.day, `Its data agree with an echo already heard: a wonder ~${gain.lead.dist} out to the ${bearing}.`, 'info');
+      } else {
+        writeLog(log, ledger.day, 'Its data point nowhere new: no wonder is left unread.', 'info');
+      }
     }
   }
   // Each find gets its moment: one that lands while another is still showing waits its turn.

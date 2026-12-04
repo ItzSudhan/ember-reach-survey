@@ -2,9 +2,9 @@
 // Checks the sector, the fuel and day accounting, discoveries and their effects, and that
 // every run reaches a scored ending. Run: node tests/expedition-autopilot.test.mjs
 import assert from 'node:assert/strict';
-import { createExpedition, nearestFuel, plotWayHome, selectTarget, queueStop, dropLastStop, engage, scan, stepExpedition, applyDiscovery, wondersFound, STRANDED_GRACE, GRADES } from '../game/expedition.js';
+import { createExpedition, nearestFuel, plotWayHome, selectTarget, queueStop, dropLastStop, engage, scan, stepExpedition, applyDiscovery, wondersFound, leadsRunDown, STRANDED_GRACE, GRADES } from '../game/expedition.js';
 import { buyRumour, rumourPrice, fitTank, tankPrice, jobOffer, takeJob, JOB_MIN_DISTANCE } from '../game/station-trade.js';
-import { listenForEcho, ECHO_SPREAD } from '../game/scanner.js';
+import { listenForEcho, rememberEcho, ECHO_SPREAD } from '../game/scanner.js';
 import { createCaptain, runCaptain } from '../game/autopilot-captain.js';
 import { DISCOVERIES, discoveryById, isWonder } from '../game/discovery-table.js';
 import { planRoute, DRIVE_MODES, rangeFor, homeLegAfter, MAX_STOPS, reRouting } from '../game/route-planner.js';
@@ -357,10 +357,29 @@ for (const seed of [1, 2, 3, 7, 42, 'reach']) {
   applyDiscovery(e, from, discoveryById('glow-ocean'), from.x, from.y);
   const second = e.echoes.at(-1);
   check(second?.lead && second !== lead && second.hostId !== lead.hostId && wonderHost(second.hostId), 'a second lead points at another wonder');
+  const tally = leadsRunDown(e);
+  const host = e.sector.bodies.find((b) => b.id === second.hostId);
+  applyDiscovery(e, host, discoveryById(host.discoveryId), host.x, host.y);
+  check(tally.given === 2 && leadsRunDown(e).followed === tally.followed + 1, 'finding the wonder a lead pointed at runs it down');
   for (const b of e.sector.bodies) if (b.discoveryId && isWonder(discoveryById(b.discoveryId))) b.scanned = true;
   const count = e.echoes.length;
   applyDiscovery(e, from, discoveryById('ember-rogue'), from.x, from.y);
   check(e.echoes.length === count, 'with every wonder read there is no lead');
+}
+
+// 3o. When the only unread wonder is already heard, a find's lead takes over that echo.
+{
+  const e = createExpedition(14);
+  const wonders = e.sector.bodies.filter((b) => b.discoveryId && isWonder(discoveryById(b.discoveryId)));
+  const last = wonders[wonders.length - 1];
+  for (const b of wonders) if (b !== last) b.scanned = true;
+  const from = e.sector.bodies.find((b) => b.kind === 'ice' && b !== last);
+  const heard = listenForEcho(e, e.sector.home, null, { reach: Infinity, wondersOnly: true });
+  rememberEcho(e, heard);
+  const count = e.echoes.length;
+  applyDiscovery(e, from, discoveryById('auroral-crown'), from.x, from.y);
+  check(heard.hostId === last.id && e.echoes.length === count && heard.lead, 'the heard echo becomes the lead');
+  check(e.found.at(-1).gain.lead?.hostId === last.id && e.log.entries.some((l) => l.text.startsWith('Its data agree with an echo already heard: a wonder')), 'with a bearing from the find');
 }
 
 // 3n. With the tanks dry no course engages, and pressing SPACE again does not repeat the warning.

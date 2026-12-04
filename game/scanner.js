@@ -79,8 +79,13 @@ export function listenForEcho(expedition, body, pulse = null, { reach = ECHO_REA
   const angle = Math.atan2(host.y - body.y, host.x - body.x) + rng.range(-1, 1) * ECHO_SPREAD * 0.33;
   const dist = best * rng.range(0.92, 1.08);
   const strong = isWonder(discoveryById(host.discoveryId));
-  const bearing = COMPASS[((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8];
+  const bearing = compassBearing(angle);
   return { hostId: host.id, fromId: body.id, x: body.x, y: body.y, angle, dist, strong, bearing, day: expedition.ledger.day };
+}
+
+/** The chart's eight-point compass word for an angle (east is 0, south is down the chart). */
+export function compassBearing(angle) {
+  return COMPASS[((Math.round(angle / (Math.PI / 4)) % 8) + 8) % 8];
 }
 
 /** The readout a deep scan gives for a body, before any discovery is applied. */
