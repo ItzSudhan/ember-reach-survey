@@ -358,10 +358,13 @@ function drawSites(ctx, surface, rover, time, now) {
     ctx.shadowColor = 'rgba(0,0,0,0.9)';
     ctx.shadowBlur = 4;
     const label = site.done ? (site.kind === 'discovery' ? `✓ ${discoveryById(site.discoveryId).name}` : `✓ ${site.label}`) : site.kind === 'discovery' ? '▼ SURFACE SIGNAL ?' : site.label;
-    const ly = site.y - (site.done && site.kind === 'discovery' ? 62 : 40);
-    // Labels slide sideways to stay on the open ground between the side panels.
+    // Labels slide sideways to stay on the open ground between the side panels, and go under
+    // the site when the rover is parked over the spot above it.
     const w = ctx.measureText(label).width + 16;
     const lx = Math.max(OPEN_GROUND.x0 + w / 2, Math.min(OPEN_GROUND.x1 - w / 2, site.x));
+    const above = site.y - (site.done && site.kind === 'discovery' ? 62 : 40);
+    const roverOn = (y) => Math.abs(rover.x - lx) < w / 2 + 26 && rover.y > y - 16 - 26 && rover.y < y + 6 + 26;
+    const ly = roverOn(above) && site.y + 74 < SURFACE_H - 40 ? site.y + 74 : above;
     if (site.done && site.kind === 'discovery') {
       // A find's name on a dark slip, so it reads over the ground and the ring of its taking.
       ctx.save();
