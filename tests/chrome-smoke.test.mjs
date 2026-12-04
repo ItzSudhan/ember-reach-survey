@@ -45,6 +45,8 @@ try {
   // Plot from the sector chart: a click on open space there sets a course to that point.
   await page.key('KeyM');
   await chrome.sleep(250);
+  await page.move(330, 420);
+  await chrome.sleep(150);
   await page.click(330, 420);
   await chrome.sleep(250);
   step('plotted from the sector chart');

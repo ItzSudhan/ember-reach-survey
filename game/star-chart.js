@@ -918,6 +918,12 @@ export function plateToWorld(sector, rect, x, y) {
   return { x: (x - ox) / s, y: (y - oy) / s, unitsPerPixel: 1 / s };
 }
 
+/** Where a chart point falls on a sector plate drawn into `rect`. */
+export function worldToPlate(sector, rect, x, y) {
+  const { s, ox, oy } = plateFit(sector, rect);
+  return { x: ox + x * s, y: oy + y * s };
+}
+
 export function drawSectorPlate(ctx, expedition, rect, time, { detail = false, route = true } = {}) {
   const { sector, ship } = expedition;
   const { s, ox, oy } = plateFit(sector, rect);

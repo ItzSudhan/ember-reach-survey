@@ -3,7 +3,7 @@
 // chart, result) and, with ?shot=<scene>&seed=<n>, freezes a seeded scene for screenshots.
 import { createExpedition, stepExpedition, selectTarget, clearTarget, engage, toggleDriveMode, scan, land, liftOff, refuelAndRepair, buyRumour, fitTank, fileSurvey } from './expedition.js';
 import { drawFlightHud, drawCallout, drawControlsStrip, drawTopBar, drawReadout, drawLogPanel, LAYOUT } from './hud.js';
-import { createCamera, followShip, drawFlightChart, screenToWorld, worldToScreen, bodyScreenRadius, edgeMarkerHits, plateToWorld, VIEW_W, VIEW_H } from './star-chart.js';
+import { createCamera, followShip, drawFlightChart, screenToWorld, worldToScreen, bodyScreenRadius, edgeMarkerHits, plateToWorld, worldToPlate, VIEW_W, VIEW_H } from './star-chart.js';
 import { drawSurface, drawRoverPanel, SURFACE_CONTROLS } from './surface-view.js';
 import { drawTitle, drawHelpOverlay, drawCodex, drawChartOverlay, drawResults, CHART_PLATE } from './screens.js';
 import { createInput } from './input.js';
@@ -91,6 +91,35 @@ function clickChart(click) {
 }
 
 /**
+ * What a screen point picks on the sector chart (M): the star, station or charted world within
+ * 14 px, else that point of the sector itself; null off the plate.
+ */
+function plateAt(pt) {
+  const exp = game.expedition;
+  const w = plateToWorld(exp.sector, CHART_PLATE, pt.x, pt.y);
+  let best = null;
+  for (const b of exp.sector.bodies) {
+    const stellar = b.kind === 'star' || b.kind === 'pulsar';
+    if (!stellar && !b.charted) continue;
+    const d = Math.hypot(b.x - w.x, b.y - w.y) / w.unitsPerPixel;
+    if (d < 14 && (!best || d < best.d)) best = { body: b, d };
+  }
+  if (best) return best;
+  // Off any mark, the point of the sector itself (into an echo's wedge, say).
+  const inside = w.x >= 0 && w.y >= 0 && w.x <= exp.sector.width && w.y <= exp.sector.height;
+  return inside ? { x: w.x, y: w.y } : null;
+}
+
+/** On the sector chart: the mark under the pointer ringed and priced, as on the flight chart. */
+function drawPlateHover(exp) {
+  const pick = plateAt(input.mouse);
+  if (!pick?.body || pick.body === exp.docked) return;
+  const p = worldToPlate(exp.sector, CHART_PLATE, pick.body.x, pick.body.y);
+  const plate = { x0: CHART_PLATE.x, x1: CHART_PLATE.x + CHART_PLATE.w, y0: CHART_PLATE.y, y1: CHART_PLATE.y + CHART_PLATE.h - 24 };
+  drawPriceRing(exp, pick.body, p, 11, plate, pick.body.name);
+}
+
+/**
  * Under the pointer, before any click: a ring on the world and what a trip there would cost in
  * each drive, so fuel is weighed by just looking around the chart.
  */
@@ -101,7 +130,15 @@ function drawHover(exp) {
   if (!hit || hit.body === exp.target?.body || exp.docked === hit.body) return;
   const b = hit.body;
   const p = hit.marker ?? worldToScreen(game.camera, b.x, b.y);
-  const r = hit.marker ? 16 : bodyScreenRadius(b, game.camera.zoom) + 10;
+  drawPriceRing(exp, b, p, hit.marker ? 16 : bodyScreenRadius(b, game.camera.zoom) + 10);
+}
+
+/**
+ * A dashed gold ring of radius `r` round screen point `p`, and the trip's fuel in both drives
+ * on a tag kept inside `bounds` (the open chart by default), headed by `name` if given.
+ */
+function drawPriceRing(exp, b, p, r, bounds = { x0: 316, x1: 966, y0: 76, y1: 700 }, name = '') {
+  const m = input.mouse;
   const burn = planRoute(exp, { body: b }, 'burn');
   const drift = planRoute(exp, { body: b }, 'drift');
   ctx.save();
@@ -113,15 +150,25 @@ function drawHover(exp) {
   ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
   ctx.stroke();
   ctx.setLineDash([]);
-  const text = `BURN −${Math.round(burn.fuel)}  ·  DRIFT −${Math.round(drift.fuel)} FUEL`;
+  // Each drive's price in its own colour, red when the tank cannot pay it.
+  const parts = [
+    ...(name ? [{ text: `${name.toUpperCase()}  ·  `, color: INK.cream }] : []),
+    { text: `BURN −${Math.round(burn.fuel)}`, color: burn.reachable ? INK.burn : INK.warn },
+    { text: '  ·  ', color: INK.goldDim },
+    { text: `DRIFT −${Math.round(drift.fuel)} FUEL`, color: drift.reachable ? INK.drift : INK.warn },
+  ];
   ctx.font = font(12, { bold: true, mono: true });
-  const w = ctx.measureText(text).width + 14;
-  const x = Math.max(316, Math.min(966 - w, m.x + 14));
-  const y = Math.max(76, Math.min(700, m.y + 18));
+  const w = ctx.measureText(parts.map((s) => s.text).join('')).width + 14;
+  const x = Math.max(bounds.x0, Math.min(bounds.x1 - w, m.x + 14));
+  const y = Math.max(bounds.y0, Math.min(bounds.y1, m.y + 18));
   ctx.fillStyle = 'rgba(6,10,21,0.88)';
   ctx.fillRect(x, y, w, 20);
-  ctx.fillStyle = drift.reachable ? INK.cream : INK.warn;
-  ctx.fillText(text, x + 7, y + 14);
+  let tx = x + 7;
+  for (const s of parts) {
+    ctx.fillStyle = s.color;
+    ctx.fillText(s.text, tx, y + 14);
+    tx += ctx.measureText(s.text).width;
+  }
   ctx.restore();
 }
 
@@ -159,18 +206,9 @@ function handleInput() {
   if (game.overlay === 'chart' && exp.mode === 'flight') {
     for (const click of clicks) {
       if (click.button !== 0) continue;
-      const w = plateToWorld(exp.sector, CHART_PLATE, click.x, click.y);
-      let best = null;
-      for (const b of exp.sector.bodies) {
-        const stellar = b.kind === 'star' || b.kind === 'pulsar';
-        if (!stellar && !b.charted) continue;
-        const d = Math.hypot(b.x - w.x, b.y - w.y) / w.unitsPerPixel;
-        if (d < 14 && (!best || d < best.d)) best = { b, d };
-      }
-      // Off any mark, the click plots to that point of the sector (into an echo's wedge, say).
-      const inside = w.x >= 0 && w.y >= 0 && w.x <= exp.sector.width && w.y <= exp.sector.height;
-      if (best || inside) {
-        selectTarget(exp, best ? { body: best.b } : { x: w.x, y: w.y });
+      const pick = plateAt(click);
+      if (pick) {
+        selectTarget(exp, pick.body ? { body: pick.body } : { x: pick.x, y: pick.y });
         game.overlay = null;
       }
     }
@@ -314,7 +352,10 @@ function draw() {
   if (game.screen !== 'title') {
     if (game.overlay === 'help') drawHelpOverlay(ctx);
     if (game.overlay === 'codex' && game.screen !== 'result') drawCodex(ctx, exp);
-    if (game.overlay === 'chart') drawChartOverlay(ctx, exp, game.time);
+    if (game.overlay === 'chart') {
+      drawChartOverlay(ctx, exp, game.time);
+      if (!game.frozen && exp.mode === 'flight') drawPlateHover(exp);
+    }
     if (game.paused && !game.overlay) drawPauseBadge();
   }
   ctx.restore();
