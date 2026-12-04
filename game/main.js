@@ -226,6 +226,7 @@ if (shot) {
     find: params.get('find'),
     zoom: params.has('zoom') ? Number(params.get('zoom')) : undefined,
     day: params.has('day') ? Number(params.get('day')) : undefined,
+    pulse: params.has('pulse') ? Number(params.get('pulse')) : undefined,
   };
   Object.assign(game, buildShotScene(shot, game.seed, options));
   game.frozen = true;

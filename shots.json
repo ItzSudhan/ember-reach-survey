@@ -1,5 +1,5 @@
 [
-  { "name": "1-cover.jpg", "query": "?shot=cover&seed=37&find=diamond-rain" },
+  { "name": "1-cover.jpg", "query": "?shot=cover&seed=37&find=diamond-rain&pulse=0.45" },
   { "name": "2-surface.jpg", "query": "?shot=surface&seed=37&find=crystal-caverns" },
   { "name": "3-codex.jpg", "query": "?shot=codex&seed=37&day=38" },
   { "name": "4-result.jpg", "query": "?shot=result&seed=37" }

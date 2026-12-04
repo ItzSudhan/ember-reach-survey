@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createExpedition, selectTarget, engage, stepExpedition, applyDiscovery, wondersFound } from '../game/expedition.js';
 import { createCaptain, runCaptain } from '../game/autopilot-captain.js';
 import { DISCOVERIES, discoveryById } from '../game/discovery-table.js';
-import { planRoute, DRIVE_MODES, rangeFor } from '../game/route-planner.js';
+import { planRoute, DRIVE_MODES, rangeFor, homeLegAfter } from '../game/route-planner.js';
 
 let checks = 0;
 const check = (cond, msg) => {
@@ -71,6 +71,35 @@ for (const seed of [1, 2, 3, 7, 42, 'reach']) {
   applyDiscovery(e, buoy, discoveryById('survey-buoy'), buoy.x, buoy.y);
   check(e.sector.bodies.filter((b) => !b.charted).length === hiddenBefore - 5, 'survey buoy charts 5 hidden bodies');
   check(e.log.entries.some((l) => l.text.includes('Veil Lens Relic')), 'finds are written in the log');
+}
+
+// 3b. The callout carries the range before and after the find (the chart draws both rings), and
+// finds that land together queue up instead of wiping each other out.
+{
+  const e = createExpedition(9);
+  e.ledger.fuel = 20;
+  const lane = e.sector.bodies.find((b) => b.discoveryId === 'skimming-lane');
+  const glass = e.sector.bodies.find((b) => b.discoveryId === 'glass-rain');
+  applyDiscovery(e, lane, discoveryById('skimming-lane'), lane.x, lane.y);
+  const c = e.callout;
+  check(Math.abs(c.before.burn - 20 / DRIVE_MODES.burn.fuelPerUnit) < 1e-6, 'callout remembers the burn range before the find');
+  check(Math.abs(c.after.burn - c.before.burn - 40 / DRIVE_MODES.burn.fuelPerUnit) < 1e-6, 'and the range the +40 fuel gave');
+  applyDiscovery(e, glass, discoveryById('glass-rain'), glass.x, glass.y);
+  check(e.callout.discovery.id === 'skimming-lane' && e.calloutQueue.length === 1, 'a second find waits behind the first');
+  for (let t = 0; t < 2.6; t += 1 / 30) stepExpedition(e, 1 / 30, { thrust: false, retro: false, left: false, right: false });
+  check(e.callout?.discovery.id === 'glass-rain' && e.calloutQueue.length === 0, 'then takes the stage');
+}
+
+// 3c. The planner prices the leg home from the end of a course against the tank left there.
+{
+  const e = createExpedition(4);
+  const far = e.sector.bodies.filter((b) => b.kind !== 'star' && b.kind !== 'pulsar').sort((a, b) => b.x - a.x)[0];
+  const plan = planRoute(e, { body: far }, 'drift');
+  const leg = homeLegAfter(e, plan);
+  const home = e.sector.home;
+  check(Math.abs(leg.fuel - Math.hypot(plan.aim.x - home.x, plan.aim.y - home.y) * DRIVE_MODES.drift.fuelPerUnit) < 1e-6, 'home leg priced by DRIFT from the course end');
+  check(Math.abs(leg.left - (e.ledger.fuel - plan.fuel)) < 1e-6, 'against the fuel left on arrival');
+  check(leg.enough === leg.left >= leg.fuel, 'and says whether it is enough');
 }
 
 // 4. The seeded captain plays whole expeditions to a scored ending.

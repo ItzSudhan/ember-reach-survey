@@ -175,6 +175,6 @@ export function drawVelocityTick(ctx, ship, x, y, scale) {
   ctx.font = 'bold 11px Menlo, monospace';
   ctx.fillStyle = 'rgba(243,231,200,0.85)';
   ctx.textAlign = ux >= 0 ? 'left' : 'right';
-  ctx.fillText(`DRIFT ${Math.round(speed)}/s`, tx + ux * 12 + (ux >= 0 ? 4 : -4), ty + uy * 12 + 4);
+  ctx.fillText(`DRIFT VECTOR ${Math.round(speed)}/s`, tx + ux * 12 + (ux >= 0 ? 4 : -4), ty + uy * 12 + 4);
   ctx.restore();
 }

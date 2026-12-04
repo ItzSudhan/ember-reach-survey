@@ -229,13 +229,25 @@ function drawVeilLabel(ctx, camera, sector, veilOpen) {
     }
     if (spot) break;
   }
+  ctx.textAlign = 'center';
+  ctx.fillStyle = veilOpen ? INK.good : '#f3c6ff';
   if (spot) {
     labelBlocks.push({ x0: spot.x - 12, y0: spot.y - half, x1: spot.x + 12, y1: spot.y + half });
     ctx.translate(spot.x, spot.y);
     ctx.rotate(-Math.PI / 2);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = veilOpen ? INK.good : '#f3c6ff';
     ctx.fillText(text, 0, 0);
+  } else {
+    // No room up the band: write it across the band instead, on a dark slip.
+    for (let y = 90; y < VIEW_H - 50; y += 10) {
+      const x = Math.max(316 + half, Math.min(966 - half, mid.x));
+      if (overlapsBlock(x - half, y - 12, x + half, y + 8)) continue;
+      labelBlocks.push({ x0: x - half, y0: y - 12, x1: x + half, y1: y + 8 });
+      ctx.fillStyle = 'rgba(6,10,21,0.75)';
+      ctx.fillRect(x - half, y - 15, half * 2, 21);
+      ctx.fillStyle = veilOpen ? INK.good : '#f3c6ff';
+      ctx.fillText(text, x, y);
+      break;
+    }
   }
   ctx.restore();
 }
@@ -675,8 +687,11 @@ export function drawFlightChart(ctx, expedition, camera, time) {
   drawTrail(ctx, ship.trail, toScreen);
   const p = toScreen(ship.x, ship.y);
   drawVelocityTick(ctx, ship, p.x, p.y, camera.zoom);
-  drawShip(ctx, ship, p.x, p.y, 50, time, expedition.course?.mode ?? 'burn');
+  // The LARK is drawn at a fixed screen length, larger than its scale, so it reads at any zoom.
+  drawShip(ctx, ship, p.x, p.y, SHIP_SCREEN_LENGTH, time, expedition.course?.mode ?? 'burn');
 }
+
+const SHIP_SCREEN_LENGTH = 62;
 
 /** The scan's deep-read radius around the ship, shown faintly while a target is picked. */
 export function deepReadRadius(expedition) {

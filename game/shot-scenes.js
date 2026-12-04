@@ -88,6 +88,14 @@ function coverScene(seed, options) {
   hold(expedition, { ...IDLE, thrust: true }, 0.55);
   hold(expedition, { ...IDLE, thrust: true, right: true }, 0.1);
   hold(expedition, { ...IDLE, thrust: true }, 0.15);
+  // Optionally pulse again on the way out (E), and catch the wave `pulse` seconds later.
+  if (options.pulse) {
+    // Fly on for `coast` seconds; the scanner recharges as a player would wait for it, then fires.
+    hold(expedition, { ...IDLE, thrust: true }, options.coast ?? 0);
+    while (expedition.scanCooldown > 0) hold(expedition, { ...IDLE, thrust: true }, DT);
+    scan(expedition);
+    hold(expedition, { ...IDLE, thrust: true }, options.pulse);
+  }
   const ship = expedition.ship;
   const lead = expedition.plan?.[expedition.driveMode].aim ?? { x: ship.x + 200, y: ship.y };
   const camera = createCamera(ship.x + (lead.x - ship.x) * 0.45, ship.y + (lead.y - ship.y) * 0.45 - 30, options.zoom ?? 0.6);
