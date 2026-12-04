@@ -8,7 +8,7 @@ import { worldToScreen, VIEW_W, VIEW_H } from './chart-camera.js';
 import { INK, font, drawPanel, wrapText, drawGauge } from './palette.js';
 import { RARITY, discoveryById, DISCOVERY_COUNT, CONTRACT_WONDERS } from './discovery-table.js';
 import { DRIVE_MODES, homeLegAfter } from './route-planner.js';
-import { wondersFound, routeHome } from './expedition.js';
+import { wondersFound, routeHome, STRANDED_GRACE } from './expedition.js';
 import { rumourPrice, tankPrice, TANK_STEP } from './station-trade.js';
 import { scanRanges } from './scanner.js';
 import { drawBody } from './planet-painter.js';
@@ -338,6 +338,11 @@ function drawMinimap(ctx, expedition, x, y, w, h, time) {
 function contextPrompt(expedition) {
   const { docked, orbiting, ledger } = expedition;
   if (expedition.hazardNow) return { text: `⚠ ${expedition.hazardNow}: HULL TAKING DAMAGE`, color: INK.warn };
+  if (expedition.strandedClock > 0) {
+    const left = Math.max(1, Math.ceil(STRANDED_GRACE - expedition.strandedClock));
+    const scanNow = expedition.scanCooldown > 0 ? 'SCAN RECHARGING' : '[E] SCAN FOR A FUEL FIND';
+    return { text: `TANKS DRY  ·  ${scanNow}  ·  RESCUE BEACON LIT IN ${left}s`, color: INK.warn };
+  }
   if (docked?.home && expedition.found.length > 0) return { text: 'DOCKED AT BEACON HOLLOW  ·  [R] FREE REFIT  ·  [ENTER] FILE THE SURVEY AND END', color: INK.good };
   if (docked?.home && expedition.plan) return { text: 'DOCKED AT BEACON HOLLOW  ·  [SPACE] CAST OFF ON THE PLOTTED COURSE', color: INK.good };
   if (docked?.home) return { text: 'DOCKED AT BEACON HOLLOW  ·  FREE REFIT [R]  ·  CLICK A WORLD TO PLOT A COURSE', color: INK.good };

@@ -2,7 +2,7 @@
 // Checks the sector, the fuel and day accounting, discoveries and their effects, and that
 // every run reaches a scored ending. Run: node tests/expedition-autopilot.test.mjs
 import assert from 'node:assert/strict';
-import { createExpedition, selectTarget, engage, scan, stepExpedition, applyDiscovery, wondersFound } from '../game/expedition.js';
+import { createExpedition, selectTarget, engage, scan, stepExpedition, applyDiscovery, wondersFound, STRANDED_GRACE } from '../game/expedition.js';
 import { buyRumour, rumourPrice, fitTank, tankPrice } from '../game/station-trade.js';
 import { listenForEcho, ECHO_SPREAD } from '../game/scanner.js';
 import { createCaptain, runCaptain } from '../game/autopilot-captain.js';
@@ -200,6 +200,40 @@ for (const seed of [1, 2, 3, 7, 42, 'reach']) {
   check(t.ledger.credits === 1850 && tankPrice(t) === 225, 'paid, and the next costs more');
   for (let i = 0; i < 5; i++) fitTank(t);
   check(t.tankFits === 4 && tankPrice(t) === null && t.ledger.maxFuel === 180, 'four fittings at most');
+}
+
+// 3g. Dry tanks: the rescue beacon waits STRANDED_GRACE seconds (and for any pulse still out),
+// so a last scan that deep-reads a comet can still refill the LARK.
+{
+  const idle = { thrust: false, retro: false, left: false, right: false };
+  const adrift = (seed, at) => {
+    const e = createExpedition(seed);
+    Object.assign(e.ship, { x: at.x, y: at.y, vx: 0, vy: 0 });
+    e.docked = null;
+    e.hold = null;
+    e.ledger.fuel = 0;
+    return e;
+  };
+  // The emptiest point of the chart, far from every star's pull.
+  const stars = createExpedition(9).sector.bodies.filter((b) => b.kind === 'star' || b.kind === 'pulsar');
+  let empty = null;
+  for (let x = 200; x < 5000; x += 100) {
+    for (let y = 200; y < 3000; y += 100) {
+      const gap = Math.min(...stars.map((s) => Math.hypot(s.x - x, s.y - y)));
+      if (!empty || gap > empty.gap) empty = { x, y, gap };
+    }
+  }
+  const lost = adrift(9, empty);
+  for (let t = 0; t < 5; t += 1 / 30) stepExpedition(lost, 1 / 30, idle);
+  check(!lost.ending && lost.strandedClock > 4, 'five seconds dry: the beacon is not lit yet');
+  for (let t = 0; t < 4; t += 1 / 30) stepExpedition(lost, 1 / 30, idle);
+  check(lost.ending?.reason === 'stranded', `past ${STRANDED_GRACE}s dry: stranded`);
+  const comet = createExpedition(9).sector.bodies.find((b) => b.discoveryId === 'comet-ice');
+  const saved = adrift(9, { x: comet.x + 60, y: comet.y });
+  for (let t = 0; t < 6; t += 1 / 30) stepExpedition(saved, 1 / 30, idle);
+  check(scan(saved), 'a dry ship can still scan');
+  for (let t = 0; t < 2; t += 1 / 30) stepExpedition(saved, 1 / 30, idle);
+  check(!saved.ending && saved.ledger.fuel >= 29 && saved.strandedClock === 0, 'a last scan reads the comet and the tank refills');
 }
 
 // 3c. The planner prices the leg home from the end of a course against the tank left there.

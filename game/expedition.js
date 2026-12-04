@@ -446,9 +446,15 @@ function checkEnding(expedition, dt) {
   if (ledger.hull <= 0) return endExpedition(expedition, 'lost');
   if (ledger.day >= ledger.dayLimit) return endExpedition(expedition, expedition.docked?.home ? 'returned' : 'late');
   const dry = ledger.fuel <= 0.05 && !expedition.docked && !expedition.course && shipSpeed(ship) < 12;
-  expedition.strandedClock = dry ? expedition.strandedClock + dt : 0;
-  if (expedition.strandedClock > 3) endExpedition(expedition, 'stranded');
+  // Adrift with dry tanks, the LARK still has a last move: a scan that deep-reads a comet or a
+  // fuel skim nearby refills her. The beacon waits while a pulse is still out there.
+  if (!dry) expedition.strandedClock = 0;
+  else if (expedition.pulses.length === 0) expedition.strandedClock += dt;
+  if (expedition.strandedClock > STRANDED_GRACE) endExpedition(expedition, 'stranded');
 }
+
+/** Seconds adrift on dry tanks (no pulse out) before the rescue beacon ends the survey. */
+export const STRANDED_GRACE = 8;
 
 /** At Beacon Hollow the captain may file the survey and end the run early. */
 export function fileSurvey(expedition) {
