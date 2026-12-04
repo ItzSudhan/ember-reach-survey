@@ -8,6 +8,7 @@ export const ROVER_TURN = 3;
 export const BATTERY_PER_UNIT = 0.034;
 export const SITE_RADIUS = 34;
 const RIGHT_CARDS = 330;
+const BOTTOM_STRIP = 50;
 
 export function createRover(surface) {
   return { x: surface.lander.x, y: surface.lander.y + 40, angle: -Math.PI / 2, speed: 0, battery: 100, tracks: [], trackClock: 0, wheel: 0 };
@@ -25,7 +26,8 @@ export function driveRover(rover, surface, controls, dt) {
   // The scan readout and the log cover the ground's right side top to bottom: the rover stops at
   // their edge. (The rover card on the left covers only the top corner, far from any site.)
   rover.x = Math.max(16, Math.min(SURFACE_W - RIGHT_CARDS, rover.x + Math.cos(rover.angle) * step));
-  rover.y = Math.max(110, Math.min(SURFACE_H - 16, rover.y + Math.sin(rover.angle) * step));
+  // And it stays clear of the controls strip along the bottom.
+  rover.y = Math.max(110, Math.min(SURFACE_H - BOTTOM_STRIP, rover.y + Math.sin(rover.angle) * step));
   rover.battery = Math.max(0, rover.battery - Math.abs(step) * BATTERY_PER_UNIT * (1 + slope * 2));
   rover.wheel += step * 0.2;
   rover.trackClock += Math.abs(step);
