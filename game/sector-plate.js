@@ -121,6 +121,16 @@ export function drawSectorPlate(ctx, expedition, rect, time, { detail = false, r
       ctx.arc(p.x, p.y, detail ? 8 : 4, 0, Math.PI * 2);
       ctx.stroke();
     }
+    if (expedition.job?.starId === b.id && !expedition.ending) {
+      // The open survey job's star, ringed in gold.
+      ctx.strokeStyle = INK.gold;
+      ctx.lineWidth = detail ? 1.5 : 1;
+      ctx.setLineDash(detail ? [3, 3] : [2, 2]);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, detail ? 11 : 6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     if (detail && (stellar || b.kind === 'station' || found)) {
       labels.push({
         x: p.x,

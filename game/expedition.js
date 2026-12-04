@@ -1,7 +1,8 @@
 // The expedition: one survey run of the LARK from Beacon Hollow and back. It owns the rules
 // that tie the other systems together: time passing, courses flown, station-keeping, hazards,
 // scans and their echoes, the discoveries and what they change, docking, landing, the
-// contract and the ending. What credits buy at a station is in station-trade.js.
+// contract and the ending. What credits buy at a station, and the jobs that earn them, are in
+// station-trade.js.
 import { generateSector, bodyById, tierOfX } from './sector-generator.js';
 import { advanceOrbits } from './orbital-drift.js';
 import { createShip, applyManualThrust, integrateDrift, recordTrail, shipSpeed } from './thrust-model.js';
@@ -12,6 +13,7 @@ import { createLog, writeLog } from './captains-log.js';
 import { discoveryById, isWonder, RARITY, DISCOVERY_COUNT, CONTRACT_WONDERS } from './discovery-table.js';
 import { generateSurface } from './planet-surface.js';
 import { createRover, driveRover, siteUnderRover, atLander } from './rover.js';
+import { settleJob } from './station-trade.js';
 
 export const ORBIT_REACH = 70;
 export const DOCK_REACH = 64;
@@ -43,6 +45,7 @@ export function createExpedition(seed) {
     echoes: [],
     rumours: 0,
     tankFits: 0,
+    job: null, // a station's survey job, taken with J: { stationName, starId, starName, pay }
     hold: null, // station-keeping: { bodyId, dx, dy } while the LARK rides beside a world
     callout: null,
     calloutQueue: [],
@@ -358,6 +361,7 @@ function deepScan(expedition, body, pulse = null) {
   // An echo is answered once the world it points at has been read.
   expedition.echoes = expedition.echoes.filter((e) => e.hostId !== body.id);
   let echo = null;
+  if (firstTime) settleJob(expedition, body);
   if (firstTime && body.kind !== 'station') {
     earnCredits(expedition.ledger, 8, `Scan of ${body.name}`);
     // A plain world still listens: one echo per pulse, toward the nearest unread find.

@@ -3,7 +3,7 @@
 // every run reaches a scored ending. Run: node tests/expedition-autopilot.test.mjs
 import assert from 'node:assert/strict';
 import { createExpedition, nearestFuel, plotWayHome, selectTarget, queueStop, dropLastStop, engage, scan, stepExpedition, applyDiscovery, wondersFound, STRANDED_GRACE, GRADES } from '../game/expedition.js';
-import { buyRumour, rumourPrice, fitTank, tankPrice } from '../game/station-trade.js';
+import { buyRumour, rumourPrice, fitTank, tankPrice, jobOffer, takeJob, JOB_MIN_DISTANCE } from '../game/station-trade.js';
 import { listenForEcho, ECHO_SPREAD } from '../game/scanner.js';
 import { createCaptain, runCaptain } from '../game/autopilot-captain.js';
 import { DISCOVERIES, discoveryById } from '../game/discovery-table.js';
@@ -320,6 +320,24 @@ for (const seed of [1, 2, 3, 7, 42, 'reach']) {
   check(refuel && plotWayHome(e) === refuel.station && e.log.entries.at(-1).text.includes('refuel first'), 'and the nearest station first when it cannot');
   e.ledger.fuel = 1;
   check(nearestFuel(e) === null, 'and none when the tank cannot reach any');
+}
+
+// 3k. A station's survey job names the nearest unread star a fair way out; taking it (J) and then
+// reading that star with a scan pays the job once.
+{
+  const idle = { thrust: false, retro: false, left: false, right: false };
+  const e = createExpedition(12);
+  const offer = jobOffer(e);
+  const star = offer && e.sector.bodies.find((b) => b.id === offer.starId);
+  check(star && !star.scanned && Math.hypot(star.x - e.docked.x, star.y - e.docked.y) >= JOB_MIN_DISTANCE && offer.pay > 0, 'home posts a job for an unread star a fair way out');
+  check(takeJob(e) && e.job?.starId === star.id && jobOffer(e) === null && !takeJob(e), 'J takes it, one job at a time');
+  e.docked = null;
+  Object.assign(e.ship, { x: star.x + star.radius + 70, y: star.y, vx: 0, vy: 0 });
+  const before = e.ledger.credits;
+  scan(e);
+  for (let i = 0; i < 90 && e.job; i++) stepExpedition(e, 1 / 30, idle);
+  check(e.job === null && star.scanned && e.log.entries.some((l) => l.text.startsWith('Job done')), 'reading the star settles the job');
+  check(e.ledger.credits >= before + offer.pay, `and pays its ${offer.pay}₡`);
 }
 
 // 3c. The planner prices the leg home from the end of a course against the tank left there.

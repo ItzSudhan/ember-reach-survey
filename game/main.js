@@ -2,7 +2,7 @@
 // loop, routes keys and clicks to the current screen (title, flight, surface, help, codex,
 // chart, result) and, with ?shot=<scene>&seed=<n>, freezes a seeded scene for screenshots.
 import { createExpedition, stepExpedition, selectTarget, plotWayHome, queueStop, dropLastStop, clearTarget, engage, toggleDriveMode, scan, land, liftOff, fileSurvey } from './expedition.js';
-import { refuelAndRepair, buyRumour, fitTank } from './station-trade.js';
+import { refuelAndRepair, buyRumour, fitTank, takeJob } from './station-trade.js';
 import { drawFlightHud, drawCallout, drawControlsStrip, drawTopBar, drawReadout, drawLogPanel, LAYOUT } from './hud.js';
 import { drawFlightChart, bodyScreenRadius, edgeMarkerHits, coversName } from './star-chart.js';
 import { plateToWorld, worldToPlate } from './sector-plate.js';
@@ -308,6 +308,7 @@ function handleInput() {
       case 'KeyR': refuelAndRepair(exp, { explain: true }); break;
       case 'KeyB': buyRumour(exp); break;
       case 'KeyU': fitTank(exp); break;
+      case 'KeyJ': takeJob(exp); break;
       case 'KeyG': {
         // The way home in one key (by a station first if the tank cannot make it), or with SHIFT
         // home as the voyage's last stop.

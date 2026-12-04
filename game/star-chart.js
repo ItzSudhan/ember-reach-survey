@@ -390,7 +390,8 @@ function drawBodies(ctx, expedition, camera, time, labelled) {
     // (on the left it would run under the captain's log at the start of every survey).
     const shipHere = expedition.docked === b;
     const nw = ctx.measureText(b.name).width;
-    const second = stellar && !b.scanned ? 112 : b.kind === 'station' ? 96 : 0;
+    const jobHere = stellar && !b.scanned && expedition.job?.starId === b.id;
+    const second = jobHere ? 190 : stellar && !b.scanned ? 112 : b.kind === 'station' ? 96 : 0;
     const bw = Math.max(nw, second);
     // A name that would run under the HUD cards on the right goes on the world's left instead,
     // if the world itself is in the open and the name would cover no other world there.
@@ -405,11 +406,16 @@ function drawBodies(ctx, expedition, camera, time, labelled) {
     const ly = p.y + (stellar ? r + 18 : shipHere ? r + 30 : 4);
     ctx.fillText(b.name, lx, ly);
     const x0 = shipHere ? lx - bw / 2 : flip ? lx - bw : lx;
-    nameBlocks.push({ x0, y0: ly - 13, x1: x0 + bw, y1: ly + (second ? 18 : 4) });
+    nameBlocks.push({ x0, y0: ly - 13, x1: x0 + bw, y1: ly + (jobHere ? 32 : second ? 18 : 4) });
     if (stellar && !b.scanned) {
       ctx.font = font(11, { bold: true });
       ctx.fillStyle = 'rgba(243,231,200,0.55)';
       ctx.fillText('UNCHARTED SYSTEM', lx, ly + 14);
+      if (jobHere) {
+        // The open job's star: what reading it pays, and for whom.
+        ctx.fillStyle = INK.gold;
+        ctx.fillText(`JOB FOR ${expedition.job.stationName.toUpperCase()}  +${expedition.job.pay}₡`, lx, ly + 28);
+      }
     } else if (b.kind === 'station') {
       ctx.font = font(11, { bold: true });
       ctx.fillStyle = INK.good;

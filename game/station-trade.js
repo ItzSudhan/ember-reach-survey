@@ -1,8 +1,9 @@
 // Station trade: what the LARK's credits buy while docked. A refit (fuel, then hull, as far as
 // the money goes), a rumour (an echo toward the nearest unread wonder, dearer each time) and a
 // bigger tank (more range for the rest of the survey). Every credit spent on one is a credit
-// not spent on the others, and refits and fittings cost half a day.
-import { addFuel, raiseTank, repairHull, passDays, spendCredits } from './fuel-ledger.js';
+// not spent on the others, and refits and fittings cost half a day. Stations also post survey
+// jobs, which earn the credits.
+import { addFuel, raiseTank, repairHull, passDays, spendCredits, earnCredits } from './fuel-ledger.js';
 import { listenForEcho, rememberEcho } from './scanner.js';
 import { writeLog } from './captains-log.js';
 
@@ -64,6 +65,54 @@ export function buyRumour(expedition) {
   rememberEcho(expedition, echo);
   writeLog(expedition.log, ledger.day, `Rumour bought at ${station.name} for ${price}₡: a wonder ~${Math.round(echo.dist / 50) * 50} out to the ${echo.bearing}.`, 'info');
   expedition.events.push({ type: 'echo', strong: true });
+  return true;
+}
+
+// A survey job: a station pays for the reading of a star system it names, the nearest unread one
+// a fair way out. One job at a time, paid when a scan reads that star: a reason to go one way
+// rather than another, worth fuel and tanks later.
+export const JOB_MIN_DISTANCE = 650;
+
+/** The job the docked station offers now, or null (none while another job is open). */
+export function jobOffer(expedition) {
+  const station = expedition.docked;
+  if (!station || expedition.job || expedition.mode !== 'flight') return null;
+  let best = null;
+  for (const b of expedition.sector.bodies) {
+    if ((b.kind !== 'star' && b.kind !== 'pulsar') || b.scanned) continue;
+    const d = Math.hypot(b.x - station.x, b.y - station.y);
+    if (d >= JOB_MIN_DISTANCE && (!best || d < best.d)) best = { star: b, d };
+  }
+  if (!best) return null;
+  return { stationName: station.name, starId: best.star.id, starName: best.star.name, pay: 5 * Math.round((30 + best.d * 0.06 + 20 * best.star.tier) / 5) };
+}
+
+/** Takes the docked station's job (J). Returns true when taken. */
+export function takeJob(expedition) {
+  const { ledger } = expedition;
+  if (expedition.job) {
+    writeLog(expedition.log, ledger.day, `Still on ${expedition.job.stationName}'s job: read ${expedition.job.starName} first.`, 'info');
+    return false;
+  }
+  const offer = jobOffer(expedition);
+  if (!offer) {
+    if (expedition.docked) writeLog(expedition.log, ledger.day, `${expedition.docked.name} has no survey work: every star near enough is read.`, 'info');
+    return false;
+  }
+  expedition.job = offer;
+  writeLog(expedition.log, ledger.day, `Job taken at ${offer.stationName}: read the ${offer.starName} system for ${offer.pay}₡.`, 'info');
+  expedition.events.push({ type: 'echo', strong: false });
+  return true;
+}
+
+/** Pays the open job if `body` is its star (called when a scan first reads a body). */
+export function settleJob(expedition, body) {
+  const job = expedition.job;
+  if (!job || job.starId !== body.id) return false;
+  earnCredits(expedition.ledger, job.pay, `Job for ${job.stationName}`);
+  writeLog(expedition.log, expedition.ledger.day, `Job done: ${job.starName} read for ${job.stationName}, +${job.pay}₡.`, 'fuel');
+  expedition.job = null;
+  expedition.events.push({ type: 'pickup' });
   return true;
 }
 

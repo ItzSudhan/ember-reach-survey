@@ -9,7 +9,7 @@ import { INK, font, drawPanel, wrapText, drawGauge } from './palette.js';
 import { RARITY, discoveryById, DISCOVERY_COUNT, CONTRACT_WONDERS } from './discovery-table.js';
 import { DRIVE_MODES, homeLegAfter, reRouting } from './route-planner.js';
 import { wondersFound, routeHome, nearestFuel, STRANDED_GRACE, LANDING_FUEL } from './expedition.js';
-import { rumourPrice, tankPrice, TANK_STEP } from './station-trade.js';
+import { rumourPrice, tankPrice, jobOffer, TANK_STEP } from './station-trade.js';
 import { scanRanges } from './scanner.js';
 import { drawBody } from './planet-painter.js';
 
@@ -418,6 +418,8 @@ function drawPrompt(ctx, expedition) {
     const tank = tankPrice(expedition);
     const offers = [{ text: `[B] RUMOUR OF A WONDER ${rumour}₡`, ok: credits >= rumour }];
     if (tank !== null) offers.push({ text: `[U] TANK +${TANK_STEP} ${tank}₡`, ok: credits >= tank });
+    const job = jobOffer(expedition);
+    if (job) offers.push({ text: `[J] JOB: READ ${job.starName.toUpperCase()} +${job.pay}₡`, ok: true });
     ctx.font = font(12, { bold: true });
     const gap = '   ·   ';
     const ow = ctx.measureText(offers.map((o) => o.text).join(gap)).width + 20;
