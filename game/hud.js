@@ -197,7 +197,7 @@ function drawRouteCard(ctx, expedition, x, y, w, h) {
     ctx.fillText(`UNDER WAY  ·  ${spec.label}`, x + 14, y + 32);
     ctx.font = font(17, { italic: true });
     ctx.fillStyle = INK.cream;
-    ctx.fillText(course.plan.target.body ? course.plan.target.body.name : 'Open space', x + 14, y + 56);
+    ctx.fillText(course.plan.target.body ? course.plan.target.body.name : course.plan.target.name ?? 'Open space', x + 14, y + 56);
     ctx.font = font(14, { mono: true });
     ctx.fillStyle = INK.creamDim;
     ctx.fillText(`${Math.round(left)} to go  ·  −${Math.round(left * spec.fuelPerUnit)} fuel`, x + 14, y + 82);
@@ -242,7 +242,7 @@ function drawRouteCard(ctx, expedition, x, y, w, h) {
   const target = plan.burn.target.body;
   ctx.font = font(18, { italic: true });
   ctx.fillStyle = INK.cream;
-  ctx.fillText(target ? target.name : 'Chosen point', x + 14, y + 32);
+  ctx.fillText(target ? target.name : plan.burn.target.name ?? 'Chosen point', x + 14, y + 32);
   ctx.font = font(11, { bold: true });
   ctx.fillStyle = INK.goldDim;
   ctx.fillText('MODE        FUEL     DAYS   HULL', x + 14, y + 54);

@@ -362,6 +362,13 @@ for (const seed of [1, 2, 3, 7, 42, 'reach']) {
   check(e.echoes.length === count, 'with every wonder read there is no lead');
 }
 
+// 3m. A course plotted from an echo's edge chevron is a point that carries the echo's name.
+{
+  const e = createExpedition(12);
+  selectTarget(e, { x: e.ship.x + 300, y: e.ship.y + 40, name: 'Rumoured wonder' });
+  check(engage(e) && e.log.entries.at(-1).text.startsWith('Course for the rumoured wonder:'), 'the log names what the course chases');
+}
+
 // 3c. The planner prices the leg home from the end of a course against the tank left there.
 {
   const e = createExpedition(4);

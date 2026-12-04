@@ -109,7 +109,7 @@ const overHud = (pt) => HUD_RECTS.some((r) => pt.x >= r.x && pt.x <= r.x + r.w &
 function bodyAt(pt) {
   const exp = game.expedition;
   // A chevron at the chart's edge stands for a star or station beyond it.
-  const marker = edgeMarkerHits().find((m) => Math.hypot(m.x - pt.x, m.y - pt.y) < 22);
+  const marker = edgeMarkerHits().find((m) => m.body && Math.hypot(m.x - pt.x, m.y - pt.y) < 22);
   if (marker) return { body: marker.body, marker };
   let best = null;
   for (const b of exp.sector.bodies) {
@@ -127,7 +127,9 @@ function clickChart(click) {
   if (click.button === 2) return clearTarget(exp);
   if (overHud(click)) return;
   const hit = bodyAt(click);
-  const target = hit ? { body: hit.body } : screenToWorld(game.camera, click.x, click.y);
+  // An echo's chevron plots a course to the middle of its wedge.
+  const echo = hit ? null : edgeMarkerHits().find((m) => m.point && Math.hypot(m.x - click.x, m.y - click.y) < 22);
+  const target = hit ? { body: hit.body } : echo ? { ...echo.point } : screenToWorld(game.camera, click.x, click.y);
   // A shift-click adds a stop to the voyage instead of plotting afresh.
   if (click.shift) queueStop(exp, target);
   else selectTarget(exp, target);

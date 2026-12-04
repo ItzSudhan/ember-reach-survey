@@ -195,7 +195,7 @@ export function engage(expedition) {
   const plan = expedition.plan[expedition.driveMode];
   if (plan.distance < 4) return false;
   engageCourse(expedition, plan);
-  const where = plan.target.body ? plan.target.body.name : 'open space';
+  const where = plan.target.body ? plan.target.body.name : plan.target.name ? `the ${plan.target.name.toLowerCase()}` : 'open space';
   writeLog(expedition.log, expedition.ledger.day, `Course for ${where}: ${DRIVE_MODES[plan.mode].label}, ${Math.round(plan.fuel)} fuel, ${plan.days.toFixed(1)} days.`, plan.reachable ? 'info' : 'warn');
   expedition.docked = null;
   expedition.events.push({ type: 'engage', mode: plan.mode });

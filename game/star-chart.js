@@ -1002,7 +1002,7 @@ const SHIP_SCREEN_LENGTH = 62;
 const OPEN_CHART = { x0: 316, y0: 74, x1: 966, y1: 726 };
 let edgeMarkers = [];
 
-/** The markers drawn this frame, for clicks: [{ x, y, body }]. */
+/** The markers drawn this frame, for clicks: [{ x, y, body }] for a star or station, [{ x, y, point }] for an echo. */
 export function edgeMarkerHits() {
   return edgeMarkers;
 }
@@ -1017,15 +1017,37 @@ function placeEdgeMarkers(ctx, expedition, camera) {
   const reach = Math.max(rangeFor(ledger, 'drift'), 600);
   const cx = (OPEN_CHART.x0 + OPEN_CHART.x1) / 2;
   const cy = (OPEN_CHART.y0 + OPEN_CHART.y1) / 2;
-  const candidates = sector.bodies
+  // Off the open chart (a body peeking out from under a card still counts as on it).
+  const off = (p) => p.x < OPEN_CHART.x0 - 30 || p.x > OPEN_CHART.x1 + 30 || p.y < OPEN_CHART.y0 - 30 || p.y > OPEN_CHART.y1 + 30;
+  const stars = sector.bodies
     .filter((b) => b.kind === 'star' || b.kind === 'pulsar' || (b.kind === 'station' && b.charted))
     .map((b) => ({ b, p: worldToScreen(camera, b.x, b.y), d: Math.hypot(b.x - ship.x, b.y - ship.y) }))
-    // Off the open chart (a body peeking out from under a card still counts as on it).
-    .filter(({ p, d }) => d < reach && (p.x < OPEN_CHART.x0 - 30 || p.x > OPEN_CHART.x1 + 30 || p.y < OPEN_CHART.y0 - 30 || p.y > OPEN_CHART.y1 + 30))
+    .filter(({ p, d }) => d < reach && off(p))
     .sort((a, b) => a.d - b.d)
-    .slice(0, 6);
+    .slice(0, 6)
+    .map(({ b, p, d }) => {
+      const job = expedition.job?.starId === b.id;
+      const color = b.kind === 'station' || job ? INK.gold : b.scanned ? hexAlpha(b.star.color, 0.95) : INK.cream;
+      return { p, body: b, label: `${b.name.toUpperCase()}  ${Math.round(d)}${job ? '  · JOB' : ''}`, color };
+    });
+  // An echo, lead or rumour whose wedge lies past the frame: a teal chevron toward the wedge's
+  // middle, the newest first, in whatever room the stars and stations leave.
+  const echoes = expedition.echoes.slice().reverse()
+    .map((e) => {
+      const x = e.x + Math.cos(e.angle) * e.dist;
+      const y = e.y + Math.sin(e.angle) * e.dist;
+      return { e, point: { x, y }, p: worldToScreen(camera, x, y) };
+    })
+    .filter(({ p }) => off(p))
+    .slice(0, 2)
+    .map(({ e, point, p }) => {
+      const kind = e.rumour ? 'RUMOUR' : e.lead ? 'LEAD' : e.strong ? 'STRONG ECHO' : 'ECHO';
+      // A course plotted from the chevron is named for what it chases.
+      point.name = e.rumour ? 'Rumoured wonder' : e.lead ? 'Lead to a wonder' : e.strong ? 'Strong echo' : 'Faint echo';
+      return { p, point, label: `${kind}  ~${Math.round(Math.hypot(point.x - ship.x, point.y - ship.y) / 10) * 10}`, color: INK.scan };
+    });
   ctx.save();
-  for (const { b, p, d } of candidates) {
+  for (const { p, body, point, label, color } of [...stars, ...echoes]) {
     // Where the line from the chart's middle to the body leaves the open chart.
     const dx = p.x - cx;
     const dy = p.y - cy;
@@ -1038,18 +1060,16 @@ function placeEdgeMarkers(ctx, expedition, camera) {
     const a = Math.atan2(dy, dx);
     // Name and distance sit on the inner side of the chevron; skip one that would cover another.
     ctx.font = font(11, { bold: true });
-    const job = expedition.job?.starId === b.id;
-    const label = `${b.name.toUpperCase()}  ${Math.round(d)}${job ? '  · JOB' : ''}`;
     const w = ctx.measureText(label).width + 8;
     const tx = x - Math.cos(a) * 18;
     const ty = y - Math.sin(a) * 18 + 4;
     const box = { x0: dx > 0 ? tx - w + 4 : tx - 4, y0: ty - 11, x1: (dx > 0 ? tx - w + 4 : tx - 4) + w, y1: ty + 4 };
     // Markers come last and give way to every label already on the chart.
     const crowded = edgeMarkers.some((m) => Math.hypot(m.x - x, m.y - y) < 34 || (box.x0 < m.box.x1 && box.x1 > m.box.x0 && box.y0 < m.box.y1 && box.y1 > m.box.y0));
-    if (crowded || edgeMarkers.length >= 4 || overlapsBlock(Math.min(box.x0, x - 12), Math.min(box.y0, y - 10), Math.max(box.x1, x + 12), Math.max(box.y1, y + 10))) continue;
+    // Up to four stars and stations; an echo may take a fifth place.
+    if (crowded || edgeMarkers.length >= (body ? 4 : 5) || overlapsBlock(Math.min(box.x0, x - 12), Math.min(box.y0, y - 10), Math.max(box.x1, x + 12), Math.max(box.y1, y + 10))) continue;
     labelBlocks.push(box);
-    const color = b.kind === 'station' || job ? INK.gold : b.scanned ? hexAlpha(b.star.color, 0.95) : INK.cream;
-    edgeMarkers.push({ x, y, body: b, box, a, label, color, tx, ty, w, right: dx > 0 });
+    edgeMarkers.push({ x, y, body: body ?? null, point: point ?? null, box, a, label, color, tx, ty, w, right: dx > 0 });
   }
   ctx.restore();
 }
