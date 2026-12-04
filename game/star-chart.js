@@ -444,16 +444,7 @@ let labelLines = [];
 
 function overlapsBlock(x0, y0, x1, y1) {
   if (labelBlocks.some((b) => x0 < b.x1 && x1 > b.x0 && y0 < b.y1 && y1 > b.y0)) return true;
-  // A line crosses the box if any of its points, sampled every 6 px, lies inside.
-  return labelLines.some(({ a, b }) => {
-    const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 6);
-    for (let i = 0; i <= n; i++) {
-      const x = a.x + ((b.x - a.x) * i) / n;
-      const y = a.y + ((b.y - a.y) * i) / n;
-      if (x > x0 && x < x1 && y > y0 && y < y1) return true;
-    }
-    return false;
-  });
+  return labelLines.some((line) => segmentCrosses(line, x0, y0, x1, y1));
 }
 
 /** A point on a ring, inside the open chart, where a label `w` wide fits without covering anything. */
@@ -561,9 +552,63 @@ function routeTag(ctx, expedition, camera) {
   const w = Math.max(...lines.map((l) => ctx.measureText(l.text).width)) + 18;
   ctx.restore();
   const h = lines.length * 18 + 10;
-  const tx = Math.max(310, Math.min(970 - w, (from.x + to.x) / 2 - w / 2));
-  const ty = Math.max(70, Math.min(740 - h, (from.y + to.y) / 2 - h - 12));
-  return { lines, color, x: tx, y: ty, w, h };
+  // Above the middle of the line first; failing that, below it, to its sides, or further along,
+  // wherever the tag hides the fewest worlds, names and the LARK (and does not sit on the line).
+  const obstacles = tagObstacles(expedition, camera);
+  const line = { a: from, b: to };
+  const spots = TAG_SPOTS.map(([t, side], i) => {
+    const mx = from.x + (to.x - from.x) * t;
+    const my = from.y + (to.y - from.y) * t;
+    const x = Math.max(310, Math.min(970 - w, side === 'left' ? mx - w - 18 : side === 'right' ? mx + 18 : mx - w / 2));
+    const y = Math.max(70, Math.min(740 - h, side === 'above' ? my - h - 12 : side === 'high' ? my - h - 64 : side === 'below' ? my + 12 : side === 'low' ? my + 64 : my - h / 2));
+    const hits = obstacles.reduce((n, o) => n + (x < o.x1 && x + w > o.x0 && y < o.y1 && y + h > o.y0 ? o.weight ?? 1 : 0), 0);
+    return { i, x, y, score: hits + (segmentCrosses(line, x, y, x + w, y + h) ? 0.5 : 0) };
+  });
+  let best = spots.reduce((a, b) => (b.score < a.score ? b : a));
+  // The spot it held last frame keeps it while no other is strictly better: no hopping as worlds drift.
+  if (spots[lastTagSpot]?.score === best.score) best = spots[lastTagSpot];
+  lastTagSpot = best.i;
+  return { lines, color, x: best.x, y: best.y, w, h };
+}
+
+let lastTagSpot = 0;
+
+// Where along the route (0 the LARK, 1 the aim) and on which side the cost tag may sit, best first.
+const TAG_SPOTS = [[0.5, 'above'], [0.5, 'below'], [0.5, 'right'], [0.5, 'left'], [0.35, 'above'], [0.65, 'above'], [0.35, 'below'], [0.65, 'below'], [0.5, 'high'], [0.5, 'low']];
+
+/** Screen boxes the route's cost tag should keep off: every drawn world with its name, the LARK and the callout. */
+function tagObstacles(expedition, camera) {
+  const boxes = [];
+  for (const b of expedition.sector.bodies) {
+    const stellar = b.kind === 'star' || b.kind === 'pulsar';
+    if (!b.charted && !stellar) continue;
+    const p = worldToScreen(camera, b.x, b.y);
+    const r = bodyScreenRadius(b, camera.zoom);
+    if (p.x + r < 280 || p.x - r > 1000 || p.y + r < 40 || p.y - r > 780) continue;
+    const nameW = b.name.length * 8;
+    boxes.push(stellar
+      ? { x0: p.x - r, y0: p.y - r, x1: Math.max(p.x + r, p.x + r + 8 + nameW + 40), y1: p.y + r + 36 }
+      : { x0: p.x - r - 6, y0: p.y - r - 16, x1: p.x + r + 14 + nameW, y1: p.y + r + 8 });
+  }
+  const s = worldToScreen(camera, expedition.ship.x, expedition.ship.y);
+  // Hiding the LARK itself is worse than hiding any one world.
+  boxes.push({ x0: s.x - 32, y0: s.y - 18, x1: s.x + 32, y1: s.y + 18, weight: 3 });
+  if (expedition.callout && expedition.mode === 'flight') {
+    const c = calloutBox(true);
+    boxes.push({ x0: c.x, y0: c.y, x1: c.x + c.w, y1: c.y + c.h });
+  }
+  return boxes;
+}
+
+/** Whether the segment a→b passes through the box (sampled every 6 px). */
+function segmentCrosses({ a, b }, x0, y0, x1, y1) {
+  const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 6));
+  for (let i = 0; i <= n; i++) {
+    const x = a.x + ((b.x - a.x) * i) / n;
+    const y = a.y + ((b.y - a.y) * i) / n;
+    if (x > x0 && x < x1 && y > y0 && y < y1) return true;
+  }
+  return false;
 }
 
 /** The priced route: line to the intercept point, a cost tag and the arrival marker. */
