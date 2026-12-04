@@ -1,0 +1,291 @@
+// The landing view: a world's ground seen from above, hill-shaded from its own height field
+// in the planet's colours (seas on ocean worlds), the lander on its pad, the rover with its
+// tracks, the three rover sites with their beacons, and the rover card with battery and the
+// cost of reaching each site.
+import { INK, font, drawPanel, drawGauge } from './palette.js';
+import { groundHeight, SURFACE_W, SURFACE_H } from './planet-surface.js';
+import { RARITY, discoveryById } from './discovery-table.js';
+import { BATTERY_PER_UNIT, atLander } from './rover.js';
+
+const terrainCache = new Map();
+
+function parseColor(css) {
+  const m = css.match(/hsl\(([-\d.]+),\s*([\d.]+)%,\s*([\d.]+)%\)/);
+  if (!m) return [128, 128, 128];
+  const h = ((Number(m[1]) % 360) + 360) % 360 / 360;
+  const s = Number(m[2]) / 100;
+  const l = Number(m[3]) / 100;
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  const hue = (t) => {
+    let u = t;
+    if (u < 0) u += 1;
+    if (u > 1) u -= 1;
+    if (u < 1 / 6) return p + (q - p) * 6 * u;
+    if (u < 1 / 2) return q;
+    if (u < 2 / 3) return p + (q - p) * (2 / 3 - u) * 6;
+    return p;
+  };
+  return [hue(h + 1 / 3) * 255, hue(h) * 255, hue(h - 1 / 3) * 255];
+}
+
+function mix(a, b, t) {
+  return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+}
+
+/** Renders the ground once per landing into an offscreen canvas at half resolution. */
+function terrainImage(surface) {
+  const key = `${surface.bodyId}:${surface.noiseSeed}`;
+  if (terrainCache.has(key)) return terrainCache.get(key);
+  const W = SURFACE_W / 2;
+  const H = SURFACE_H / 2;
+  const canvas = new OffscreenCanvas(W, H);
+  const g = canvas.getContext('2d');
+  const img = g.createImageData(W, H);
+  const dark = parseColor(surface.look.dark);
+  const base = parseColor(surface.look.base);
+  const light = parseColor(surface.look.light);
+  const sea = surface.kind === 'ocean';
+  const heights = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) heights[y * W + x] = groundHeight(surface, x * 2, y * 2);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const h = heights[y * W + x];
+      const hx = heights[y * W + Math.min(W - 1, x + 1)] - heights[y * W + Math.max(0, x - 1)];
+      const hy = heights[Math.min(H - 1, y + 1) * W + x] - heights[Math.max(0, y - 1) * W + x];
+      const shade = Math.max(-0.5, Math.min(0.5, -(hx + hy) * 9));
+      let c = h < 0.5 ? mix(dark, base, Math.max(0, (h - 0.15) / 0.35)) : mix(base, light, Math.min(1, (h - 0.5) / 0.35));
+      if (sea && h < 0.41) {
+        const depth = Math.max(0, Math.min(1, (0.41 - h) / 0.2));
+        c = mix([60, 170, 190], [14, 50, 110], depth);
+      } else {
+        c = c.map((v) => v * (1 + shade));
+      }
+      const i = (y * W + x) * 4;
+      img.data[i] = Math.max(0, Math.min(255, c[0]));
+      img.data[i + 1] = Math.max(0, Math.min(255, c[1]));
+      img.data[i + 2] = Math.max(0, Math.min(255, c[2]));
+      img.data[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  terrainCache.set(key, canvas);
+  return canvas;
+}
+
+function drawLander(ctx, surface, rover, time) {
+  const { x, y } = surface.lander;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(224,187,108,0.8)';
+  ctx.setLineDash([6, 5]);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(x, y, 52, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.strokeStyle = '#2a2418';
+  ctx.lineWidth = 3;
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2 + Math.PI / 4;
+    ctx.beginPath();
+    ctx.moveTo(x + Math.cos(a) * 10, y + Math.sin(a) * 10);
+    ctx.lineTo(x + Math.cos(a) * 30, y + Math.sin(a) * 30);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#e6d3a6';
+  ctx.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const a = (i * Math.PI) / 3;
+    if (i === 0) ctx.moveTo(x + Math.cos(a) * 20, y + Math.sin(a) * 20);
+    else ctx.lineTo(x + Math.cos(a) * 20, y + Math.sin(a) * 20);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#3a2c14';
+  ctx.stroke();
+  ctx.fillStyle = '#c0582c';
+  ctx.fillRect(x - 12, y - 3, 24, 6);
+  ctx.fillStyle = Math.sin(time * 4) > 0 ? '#9fffe0' : '#1f5a50';
+  ctx.beginPath();
+  ctx.arc(x, y, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.font = font(13, { bold: true });
+  ctx.textAlign = 'center';
+  ctx.fillStyle = atLander(rover, surface) ? INK.good : INK.gold;
+  ctx.fillText(atLander(rover, surface) ? 'LANDER  ·  [L] LIFT OFF' : 'LANDER', x, y + 70);
+  ctx.restore();
+}
+
+function siteGlyph(ctx, site, time) {
+  const { x, y } = site;
+  if (site.kind === 'discovery') {
+    const d = discoveryById(site.discoveryId);
+    const color = RARITY[d.rarity].color;
+    ctx.fillStyle = color;
+    for (let i = 0; i < 6; i++) {
+      const a = (i * Math.PI) / 3 + 0.3;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * 4, y + Math.sin(a) * 4);
+      ctx.lineTo(x + Math.cos(a + 0.18) * 18, y + Math.sin(a + 0.18) * 18);
+      ctx.lineTo(x + Math.cos(a - 0.18) * 18, y + Math.sin(a - 0.18) * 18);
+      ctx.fill();
+    }
+    return;
+  }
+  if (site.kind === 'ice') {
+    ctx.fillStyle = '#dff8ff';
+    for (let i = 0; i < 5; i++) ctx.fillRect(x - 12 + i * 5, y - 6 - (i % 2) * 6, 4, 12 + (i % 2) * 6);
+  } else if (site.kind === 'ore') {
+    ctx.fillStyle = '#b07a3a';
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.arc(x - 9 + i * 6, y + (i % 2) * 5 - 2, 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else {
+    ctx.strokeStyle = '#9a958a';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x - 14, y + 6);
+    ctx.lineTo(x + 10, y - 8);
+    ctx.moveTo(x - 4, y - 10);
+    ctx.lineTo(x + 6, y + 10);
+    ctx.stroke();
+  }
+}
+
+function drawSites(ctx, surface, rover, time) {
+  for (const site of surface.sites) {
+    ctx.save();
+    const color = site.kind === 'discovery' ? INK.scan : INK.gold;
+    if (!site.done) {
+      const p = (time % 1.6) / 1.6;
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = 1 - p;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(site.x, site.y, 18 + p * 40, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.beginPath();
+      ctx.arc(site.x, site.y, 30, 0, Math.PI * 2);
+      ctx.setLineDash([4, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    siteGlyph(ctx, site, time);
+    ctx.font = font(14, { bold: true });
+    ctx.textAlign = 'center';
+    ctx.fillStyle = site.done ? INK.good : color;
+    ctx.shadowColor = 'rgba(0,0,0,0.9)';
+    ctx.shadowBlur = 4;
+    const label = site.done ? (site.kind === 'discovery' ? `✓ ${discoveryById(site.discoveryId).name}` : `✓ ${site.label}`) : site.kind === 'discovery' ? '▼ SURFACE SIGNAL ?' : site.label;
+    ctx.fillText(label, site.x, site.y - 40);
+    if (!site.done) {
+      const cost = Math.hypot(site.x - rover.x, site.y - rover.y) * BATTERY_PER_UNIT;
+      ctx.font = font(12, { bold: true, mono: true });
+      ctx.fillStyle = INK.creamDim;
+      ctx.fillText(`~${Math.ceil(cost)}% battery`, site.x, site.y + 48);
+    }
+    ctx.restore();
+  }
+}
+
+function drawRover(ctx, rover, time) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(20,14,8,0.45)';
+  for (const t of rover.tracks) {
+    const nx = -Math.sin(t.a) * 9;
+    const ny = Math.cos(t.a) * 9;
+    ctx.fillRect(t.x + nx - 1.5, t.y + ny - 1.5, 3, 3);
+    ctx.fillRect(t.x - nx - 1.5, t.y - ny - 1.5, 3, 3);
+  }
+  ctx.translate(rover.x, rover.y);
+  ctx.rotate(rover.angle);
+  // Headlight cone.
+  const g = ctx.createLinearGradient(14, 0, 90, 0);
+  g.addColorStop(0, 'rgba(255,245,200,0.35)');
+  g.addColorStop(1, 'rgba(255,245,200,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(14, -6);
+  ctx.lineTo(90, -26);
+  ctx.lineTo(90, 26);
+  ctx.lineTo(14, 6);
+  ctx.fill();
+  ctx.fillStyle = '#1b1712';
+  for (const wx of [-12, 0, 12]) {
+    for (const side of [-1, 1]) {
+      ctx.fillRect(wx - 4, side * 12 - 3, 8, 6);
+      ctx.fillStyle = Math.floor(rover.wheel + wx) % 2 ? '#3b342a' : '#1b1712';
+    }
+  }
+  ctx.fillStyle = '#e6d3a6';
+  ctx.strokeStyle = '#3a2c14';
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(-17, -10, 32, 20);
+  ctx.strokeRect(-17, -10, 32, 20);
+  ctx.fillStyle = '#c0582c';
+  ctx.fillRect(-17, -3, 32, 6);
+  ctx.fillStyle = '#2b5f78';
+  ctx.fillRect(8, -7, 6, 14);
+  ctx.strokeStyle = INK.scan;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(-8, 0, 6, time * 2, time * 2 + 4);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Draws the ground, sites, lander and rover. */
+export function drawSurface(ctx, expedition, time) {
+  const { surface, rover } = expedition;
+  ctx.drawImage(terrainImage(surface), 0, 0, SURFACE_W, SURFACE_H);
+  ctx.save();
+  ctx.fillStyle = 'rgba(30,20,10,0.35)';
+  for (const r of surface.rocks) {
+    ctx.beginPath();
+    ctx.arc(r.x + 2, r.y + 2, r.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = 'rgba(240,225,200,0.5)';
+  for (const r of surface.rocks) {
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, r.r * 0.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const vg = ctx.createRadialGradient(640, 420, 300, 640, 420, 820);
+  vg.addColorStop(0, 'rgba(0,0,0,0)');
+  vg.addColorStop(1, 'rgba(0,0,10,0.55)');
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, 0, SURFACE_W, SURFACE_H);
+  ctx.restore();
+  drawLander(ctx, surface, rover, time);
+  drawSites(ctx, surface, rover, time);
+  drawRover(ctx, rover, time);
+}
+
+/** The rover card: battery, each site and what it takes to reach it. */
+export function drawRoverPanel(ctx, expedition, x, y, w, h) {
+  const { rover, surface } = expedition;
+  drawPanel(ctx, x, y, w, h, `ROVER ON ${surface.name.toUpperCase()}`, INK.scan);
+  drawGauge(ctx, x + 14, y + 18, w - 28, 'BATTERY', rover.battery / 100, `${Math.round(rover.battery)}%`, INK.scan);
+  ctx.save();
+  ctx.font = font(12, { bold: true });
+  ctx.fillStyle = INK.goldDim;
+  ctx.fillText('SITES', x + 14, y + 70);
+  surface.sites.forEach((site, i) => {
+    const yy = y + 90 + i * 20;
+    ctx.font = font(13, { bold: true });
+    ctx.fillStyle = site.done ? INK.good : site.kind === 'discovery' ? INK.scan : INK.cream;
+    const name = site.kind === 'discovery' ? (site.done ? discoveryById(site.discoveryId).name : 'Surface signal') : site.label.toLowerCase().replace(/^./, (c) => c.toUpperCase());
+    ctx.fillText(`${site.done ? '✓' : '○'} ${name}`, x + 14, yy);
+  });
+  ctx.font = font(12, { italic: true });
+  ctx.fillStyle = INK.creamDim;
+  ctx.fillText('Park on a beacon to take it. Steep ground', x + 14, y + h - 30);
+  ctx.fillText('drains the battery. Back to the pad to lift off.', x + 14, y + h - 14);
+  ctx.restore();
+}
+
+export const SURFACE_CONTROLS = 'W / ↑ drive  ·  S / ↓ reverse  ·  A D / ← → steer  ·  park on a beacon to collect  ·  L lift off (at the lander)  ·  C codex  ·  H how to play';

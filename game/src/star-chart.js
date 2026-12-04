@@ -1,0 +1,708 @@
+// The star chart: the flight view of the sector drawn as an atlas plate. Paper and graticule,
+// the four survey regions, the Veil nebula, ion storms and debris, orbits, every charted
+// body with its name and survey mark, the BURN and DRIFT range rings, the priced route line,
+// scan pulses, the drift trail and the LARK. Also the whole-sector plate used by the
+// minimap, the chart overlay and the results screen.
+import { INK, font } from './palette.js';
+import { drawBody, hexAlpha } from './planet-painter.js';
+import { drawShip, drawTrail, drawVelocityTick } from './ship-painter.js';
+import { createRng, createValueNoise } from './seeded-random.js';
+import { TIER_BANDS } from './sector-generator.js';
+import { rangeFor, DRIVE_MODES } from './route-planner.js';
+import { discoveryById, RARITY } from './discovery-table.js';
+import { scanRanges } from './scanner.js';
+
+export const VIEW_W = 1280;
+export const VIEW_H = 800;
+
+export function createCamera(x, y, zoom = 0.8) {
+  return { x, y, zoom, targetZoom: zoom };
+}
+
+/** Eases the camera toward the ship, leading a little along its drift. */
+export function followShip(camera, ship, dt) {
+  const k = Math.min(1, dt * 3);
+  camera.x += (ship.x + ship.vx * 0.35 - camera.x) * k;
+  camera.y += (ship.y + ship.vy * 0.35 - camera.y) * k;
+  camera.zoom += (camera.targetZoom - camera.zoom) * Math.min(1, dt * 5);
+}
+
+export function worldToScreen(camera, x, y) {
+  return { x: (x - camera.x) * camera.zoom + VIEW_W / 2, y: (y - camera.y) * camera.zoom + VIEW_H / 2 };
+}
+
+export function screenToWorld(camera, x, y) {
+  return { x: (x - VIEW_W / 2) / camera.zoom + camera.x, y: (y - VIEW_H / 2) / camera.zoom + camera.y };
+}
+
+// ---- cached art: paper grain, background stars and the Veil -------------------------------
+
+const cache = new Map();
+
+function paperTexture() {
+  if (cache.has('paper')) return cache.get('paper');
+  const c = new OffscreenCanvas(256, 256);
+  const g = c.getContext('2d');
+  const img = g.createImageData(256, 256);
+  const rng = createRng('paper');
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = rng.next();
+    img.data[i] = 200;
+    img.data[i + 1] = 180;
+    img.data[i + 2] = 130;
+    img.data[i + 3] = v < 0.5 ? 0 : Math.floor((v - 0.5) * 22);
+  }
+  g.putImageData(img, 0, 0);
+  cache.set('paper', c);
+  return c;
+}
+
+function veilTexture(sector) {
+  const key = `veil:${sector.seed}`;
+  if (cache.has(key)) return cache.get(key);
+  const pad = 260;
+  const scale = 4;
+  const w = Math.ceil((sector.veil.x1 - sector.veil.x0 + pad * 2) / scale);
+  const h = Math.ceil(sector.height / scale);
+  const c = new OffscreenCanvas(w, h);
+  const g = c.getContext('2d');
+  const img = g.createImageData(w, h);
+  const noise = createValueNoise(sector.veil.seed);
+  const mid = (sector.veil.x1 - sector.veil.x0) / 2 + pad;
+  const half = (sector.veil.x1 - sector.veil.x0) / 2;
+  for (let py = 0; py < h; py++) {
+    for (let px = 0; px < w; px++) {
+      const wx = px * scale;
+      const wy = py * scale;
+      const n = noise.fractal(wx / 180, wy / 180, 5);
+      const edge = Math.abs(wx - mid) - half - (n - 0.5) * 320;
+      let a = edge < 0 ? 0.55 + n * 0.45 : Math.max(0, 1 - edge / 160) * n;
+      a *= 0.75 + noise.sample(wx / 60, wy / 60) * 0.5;
+      const i = (py * w + px) * 4;
+      const t = noise.sample(wx / 400 + 9, wy / 400);
+      img.data[i] = 150 + t * 90;
+      img.data[i + 1] = 60 + n * 70;
+      img.data[i + 2] = 220;
+      img.data[i + 3] = Math.max(0, Math.min(255, a * 190));
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const out = { canvas: c, x0: sector.veil.x0 - pad, scale };
+  cache.set(key, out);
+  return out;
+}
+
+function starField(sector) {
+  const key = `stars:${sector.seed}`;
+  if (cache.has(key)) return cache.get(key);
+  const rng = createRng(`stars:${sector.seed}`);
+  const stars = [];
+  for (let i = 0; i < 1400; i++) stars.push({ x: rng.range(-400, sector.width + 400), y: rng.range(-400, sector.height + 400), m: rng.next() ** 3, tint: rng.pick(['#fff4dc', '#dce8ff', '#ffe0c0', '#ffffff']) });
+  cache.set(key, stars);
+  return stars;
+}
+
+function debrisRocks(hazard) {
+  const key = `debris:${hazard.seed}`;
+  if (cache.has(key)) return cache.get(key);
+  const rng = createRng(hazard.seed);
+  const rocks = [];
+  for (let i = 0; i < 70; i++) {
+    const a = rng.range(0, Math.PI * 2);
+    const d = Math.sqrt(rng.next()) * hazard.r;
+    rocks.push({ x: hazard.x + Math.cos(a) * d, y: hazard.y + Math.sin(a) * d, r: rng.range(1.5, 5), s: rng.range(0, 6) });
+  }
+  cache.set(key, rocks);
+  return rocks;
+}
+
+// ---- layers ------------------------------------------------------------------------------
+
+function drawPaper(ctx, camera, sector, time) {
+  ctx.fillStyle = INK.paper;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  const vg = ctx.createRadialGradient(VIEW_W / 2, VIEW_H / 2, 200, VIEW_W / 2, VIEW_H / 2, 820);
+  vg.addColorStop(0, 'rgba(30,44,80,0.55)');
+  vg.addColorStop(1, 'rgba(0,0,0,0.5)');
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  const pat = ctx.createPattern(paperTexture(), 'repeat');
+  ctx.fillStyle = pat;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  // Background stars with a little parallax.
+  const par = 0.55;
+  for (const s of starField(sector)) {
+    const x = (s.x - camera.x) * camera.zoom * par + VIEW_W / 2;
+    const y = (s.y - camera.y) * camera.zoom * par + VIEW_H / 2;
+    if (x < -2 || y < -2 || x > VIEW_W + 2 || y > VIEW_H + 2) continue;
+    const tw = 0.6 + 0.4 * Math.sin(time * 2 + s.x);
+    ctx.globalAlpha = (0.25 + s.m * 0.75) * tw;
+    ctx.fillStyle = s.tint;
+    const r = 0.6 + s.m * 1.6;
+    ctx.fillRect(x - r / 2, y - r / 2, r, r);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawGraticule(ctx, camera, sector) {
+  const step = 500;
+  ctx.save();
+  ctx.strokeStyle = INK.goldFaint;
+  ctx.lineWidth = 1;
+  ctx.font = font(11, { mono: true });
+  ctx.fillStyle = 'rgba(224,187,108,0.45)';
+  for (let gx = 0; gx <= sector.width; gx += step) {
+    const a = worldToScreen(camera, gx, 0);
+    const b = worldToScreen(camera, gx, sector.height);
+    if (a.x < -10 || a.x > VIEW_W + 10) continue;
+    ctx.beginPath();
+    ctx.moveTo(a.x, Math.max(0, a.y));
+    ctx.lineTo(b.x, Math.min(VIEW_H, b.y));
+    ctx.stroke();
+    ctx.fillText(`${gx / 100}h`, a.x + 4, Math.max(a.y, 0) + 74);
+  }
+  for (let gy = 0; gy <= sector.height; gy += step) {
+    const a = worldToScreen(camera, 0, gy);
+    const b = worldToScreen(camera, sector.width, gy);
+    if (a.y < -10 || a.y > VIEW_H + 10) continue;
+    ctx.beginPath();
+    ctx.moveTo(Math.max(0, a.x), a.y);
+    ctx.lineTo(Math.min(VIEW_W, b.x), b.y);
+    ctx.stroke();
+  }
+  // The sector's edge, ruled twice like a plate border.
+  const tl = worldToScreen(camera, 0, 0);
+  const br = worldToScreen(camera, sector.width, sector.height);
+  ctx.strokeStyle = INK.goldDim;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+  ctx.restore();
+}
+
+function drawRegions(ctx, camera, sector) {
+  ctx.save();
+  ctx.textAlign = 'center';
+  for (const band of TIER_BANDS) {
+    const p = worldToScreen(camera, (band.x0 + band.x1) / 2, 170);
+    ctx.font = font(Math.max(14, 34 * camera.zoom), { italic: true });
+    ctx.fillStyle = 'rgba(224,187,108,0.22)';
+    ctx.fillText(band.name.split('').join(' '), p.x, p.y);
+    const q = worldToScreen(camera, (band.x0 + band.x1) / 2, sector.height - 140);
+    ctx.fillText(band.name.split('').join(' '), q.x, q.y);
+  }
+  ctx.restore();
+}
+
+function drawVeil(ctx, camera, sector, veilOpen, time) {
+  const tex = veilTexture(sector);
+  const p = worldToScreen(camera, tex.x0, 0);
+  const w = tex.canvas.width * tex.scale * camera.zoom;
+  const h = tex.canvas.height * tex.scale * camera.zoom;
+  if (p.x > VIEW_W || p.x + w < 0) return;
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = veilOpen ? 0.45 : 0.85 + Math.sin(time * 0.8) * 0.05;
+  ctx.drawImage(tex.canvas, p.x, p.y, w, h);
+  ctx.restore();
+  ctx.save();
+  const mid = worldToScreen(camera, (sector.veil.x0 + sector.veil.x1) / 2, camera.y);
+  ctx.translate(mid.x, Math.min(VIEW_H - 120, Math.max(120, mid.y - 120)));
+  ctx.rotate(-Math.PI / 2);
+  ctx.textAlign = 'center';
+  ctx.font = font(18, { bold: true });
+  ctx.fillStyle = veilOpen ? INK.good : '#f3c6ff';
+  ctx.fillText(veilOpen ? 'THE VEIL  ·  OPEN' : 'THE VEIL  ·  HULL −11/s', 0, 0);
+  ctx.restore();
+}
+
+function drawHazards(ctx, camera, sector, time) {
+  for (const h of sector.hazards) {
+    const p = worldToScreen(camera, h.x, h.y);
+    const r = h.r * camera.zoom;
+    if (p.x + r < 0 || p.x - r > VIEW_W || p.y + r < 0 || p.y - r > VIEW_H) continue;
+    ctx.save();
+    if (h.kind === 'storm') {
+      const g = ctx.createRadialGradient(p.x, p.y, r * 0.1, p.x, p.y, r);
+      g.addColorStop(0, 'rgba(120,220,255,0.28)');
+      g.addColorStop(0.7, 'rgba(110,90,255,0.16)');
+      g.addColorStop(1, 'rgba(110,90,255,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(127,230,255,0.45)';
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 4; i++) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r * (0.3 + i * 0.17), time * (0.6 + i * 0.2) + i, time * (0.6 + i * 0.2) + i + 2.2);
+        ctx.stroke();
+      }
+      if (Math.sin(time * 7 + h.seed) > 0.6) {
+        ctx.strokeStyle = 'rgba(220,250,255,0.9)';
+        ctx.beginPath();
+        let lx = p.x + Math.cos(time * 3 + h.seed) * r * 0.5;
+        let ly = p.y + Math.sin(time * 3 + h.seed) * r * 0.5;
+        ctx.moveTo(lx, ly);
+        for (let k = 0; k < 5; k++) {
+          lx += Math.cos(k * 2.1 + h.seed) * r * 0.12;
+          ly += Math.sin(k * 1.7 + h.seed) * r * 0.12;
+          ctx.lineTo(lx, ly);
+        }
+        ctx.stroke();
+      }
+    } else {
+      ctx.fillStyle = '#8f8676';
+      for (const rock of debrisRocks(h)) {
+        const q = worldToScreen(camera, rock.x, rock.y);
+        ctx.beginPath();
+        ctx.arc(q.x, q.y, Math.max(1, rock.r * camera.zoom), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.setLineDash([6, 6]);
+    ctx.strokeStyle = h.kind === 'storm' ? 'rgba(127,230,255,0.55)' : 'rgba(200,190,170,0.5)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font = font(12, { bold: true });
+    ctx.textAlign = 'center';
+    ctx.fillStyle = h.kind === 'storm' ? INK.storm : '#d8cfbd';
+    ctx.fillText(`${h.label}  −HULL`, p.x, p.y - r - 6);
+    ctx.restore();
+  }
+}
+
+function drawOrbits(ctx, camera, sector) {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(224,187,108,0.22)';
+  ctx.setLineDash([2, 5]);
+  ctx.lineWidth = 1;
+  const byId = sector.byId;
+  for (const b of sector.bodies) {
+    if (!b.orbit || !b.charted) continue;
+    const parent = byId.get(b.orbit.parent);
+    const p = worldToScreen(camera, parent.x, parent.y);
+    const r = b.orbit.r * camera.zoom;
+    if (p.x + r < 0 || p.x - r > VIEW_W || p.y + r < 0 || p.y - r > VIEW_H) continue;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** Screen radius of a body: true to scale, but never too small to read as a place. */
+export function bodyScreenRadius(body, zoom) {
+  const min = body.kind === 'moon' ? 4 : body.kind === 'star' || body.kind === 'pulsar' ? 9 : 7;
+  return Math.max(min, body.radius * zoom);
+}
+
+function surveyMark(ctx, expedition, body, x, y, r) {
+  const d = body.discoveryId ? discoveryById(body.discoveryId) : null;
+  const found = d && expedition.found.some((f) => f.id === d.id);
+  ctx.save();
+  if (found) {
+    const color = RARITY[d.rarity].color;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x, y, r + 7, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = color;
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2 + Math.PI / 4;
+      ctx.fillRect(x + Math.cos(a) * (r + 7) - 2, y + Math.sin(a) * (r + 7) - 2, 4, 4);
+    }
+  } else if (body.scanned && d && d.where === 'surface') {
+    ctx.fillStyle = INK.scan;
+    ctx.font = font(12, { bold: true });
+    ctx.textAlign = 'center';
+    ctx.fillText('▼ SURFACE SIGNAL', x, y - r - 10);
+  } else if (!body.scanned && body.kind !== 'star') {
+    ctx.strokeStyle = 'rgba(243,231,200,0.6)';
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.arc(x, y, r + 6, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = INK.cream;
+    ctx.font = font(14, { bold: true });
+    ctx.textAlign = 'center';
+    ctx.fillText('?', x + r + 10, y - r - 2);
+  }
+  ctx.restore();
+}
+
+function drawBodies(ctx, expedition, camera, time, labelled) {
+  const { sector } = expedition;
+  for (const b of sector.bodies) {
+    const stellar = b.kind === 'star' || b.kind === 'pulsar';
+    if (!b.charted && !stellar) continue;
+    const p = worldToScreen(camera, b.x, b.y);
+    const r = bodyScreenRadius(b, camera.zoom);
+    if (p.x + r * 5 < 0 || p.x - r * 5 > VIEW_W || p.y + r * 5 < 0 || p.y - r * 5 > VIEW_H) continue;
+    ctx.save();
+    if (stellar && !b.scanned) ctx.globalAlpha = 0.75;
+    drawBody(ctx, b, p.x, p.y, r, time);
+    ctx.restore();
+    surveyMark(ctx, expedition, b, p.x, p.y, r);
+    if (!labelled) continue;
+    ctx.save();
+    ctx.font = font(b.kind === 'station' ? 15 : stellar ? 15 : 13, { italic: !stellar && b.kind !== 'station', bold: stellar || b.kind === 'station' });
+    ctx.fillStyle = b.kind === 'station' ? INK.gold : stellar ? hexAlpha(b.star.color, 0.95) : INK.cream;
+    ctx.textAlign = 'left';
+    ctx.shadowColor = 'rgba(0,0,0,0.9)';
+    ctx.shadowBlur = 4;
+    const lx = p.x + r + 8;
+    const ly = p.y + (stellar ? r + 18 : 4);
+    ctx.fillText(b.name, lx, ly);
+    if (stellar && !b.scanned) {
+      ctx.font = font(11, { bold: true });
+      ctx.fillStyle = 'rgba(243,231,200,0.55)';
+      ctx.fillText('UNCHARTED SYSTEM', lx, ly + 14);
+    } else if (b.kind === 'station') {
+      ctx.font = font(11, { bold: true });
+      ctx.fillStyle = INK.good;
+      ctx.fillText(b.home ? 'HOME · FREE REFIT' : `FUEL ${b.fuelPrice}₡`, lx, ly + 14);
+    }
+    ctx.restore();
+  }
+}
+
+function drawFlashes(ctx, expedition, camera) {
+  for (const f of expedition.flashes) {
+    const p = worldToScreen(camera, f.x, f.y);
+    const k = f.t / 3;
+    ctx.save();
+    ctx.strokeStyle = `rgba(95,240,210,${1 - k})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 10 + k * 30, 0, Math.PI * 2);
+    ctx.stroke();
+    if (f.t < 2) {
+      ctx.fillStyle = `rgba(95,240,210,${1 - f.t / 2})`;
+      ctx.font = font(11, { bold: true });
+      ctx.textAlign = 'center';
+      ctx.fillText('CHARTED', p.x, p.y + 30 + k * 10);
+    }
+    ctx.restore();
+  }
+}
+
+function ringLabelPoint(cx, cy, r) {
+  for (const deg of [-58, -122, -32, -148, 58, 122, 0, 180, -90, 90]) {
+    const a = (deg * Math.PI) / 180;
+    const x = cx + Math.cos(a) * r;
+    const y = cy + Math.sin(a) * r;
+    if (x > 330 && x < 960 && y > 90 && y < 740) return { x, y };
+  }
+  return null;
+}
+
+function drawRangeRings(ctx, expedition, camera) {
+  const { ship, ledger } = expedition;
+  const p = worldToScreen(camera, ship.x, ship.y);
+  ctx.save();
+  for (const mode of ['drift', 'burn']) {
+    const r = rangeFor(ledger, mode) * camera.zoom;
+    const color = mode === 'burn' ? INK.burn : INK.drift;
+    const chosen = expedition.driveMode === mode;
+    ctx.strokeStyle = hexAlpha(color, chosen ? 0.85 : 0.45);
+    ctx.lineWidth = chosen ? 2.2 : 1.4;
+    ctx.setLineDash(mode === 'drift' ? [10, 7] : [16, 5]);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    const lp = ringLabelPoint(p.x, p.y, r);
+    if (lp) {
+      const text = `${DRIVE_MODES[mode].label} RANGE ${Math.round(rangeFor(ledger, mode))}`;
+      ctx.font = font(12, { bold: true });
+      const w = ctx.measureText(text).width + 10;
+      ctx.fillStyle = 'rgba(6,10,21,0.85)';
+      ctx.fillRect(lp.x - w / 2, lp.y - 9, w, 18);
+      ctx.fillStyle = color;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, lp.x, lp.y);
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+    }
+  }
+  ctx.restore();
+}
+
+/** The priced route: line to the intercept point, a cost tag and the arrival marker. */
+function drawRoute(ctx, expedition, camera) {
+  const course = expedition.course;
+  const plan = course ? course.plan : expedition.plan?.[expedition.driveMode];
+  if (!plan) return;
+  const color = plan.mode === 'burn' ? INK.burn : INK.drift;
+  const from = course ? worldToScreen(camera, expedition.ship.x, expedition.ship.y) : worldToScreen(camera, expedition.ship.x, expedition.ship.y);
+  const to = worldToScreen(camera, plan.aim.x, plan.aim.y);
+  ctx.save();
+  ctx.strokeStyle = plan.reachable ? color : INK.warn;
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([10, 6]);
+  ctx.lineDashOffset = -expedition.time * 30;
+  ctx.beginPath();
+  ctx.moveTo(from.x, from.y);
+  ctx.lineTo(to.x, to.y);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // Where the target is now versus where it will be: orbital drift made visible.
+  const body = plan.target.body;
+  if (body && !course) {
+    const now = worldToScreen(camera, body.x, body.y);
+    ctx.strokeStyle = 'rgba(243,231,200,0.5)';
+    ctx.setLineDash([2, 4]);
+    ctx.beginPath();
+    ctx.moveTo(now.x, now.y);
+    ctx.lineTo(to.x, to.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(to.x, to.y, 9, 0, Math.PI * 2);
+  ctx.moveTo(to.x - 14, to.y);
+  ctx.lineTo(to.x + 14, to.y);
+  ctx.moveTo(to.x, to.y - 14);
+  ctx.lineTo(to.x, to.y + 14);
+  ctx.stroke();
+  if (course) {
+    ctx.restore();
+    return;
+  }
+  // Cost tag at the middle of the line.
+  const mx = (from.x + to.x) / 2;
+  const my = (from.y + to.y) / 2;
+  const lines = [
+    { text: `${DRIVE_MODES[plan.mode].label}  ·  −${Math.round(plan.fuel)} FUEL  ·  ${plan.days.toFixed(1)} DAYS`, color },
+    { text: `ARRIVE DAY ${Math.floor(plan.arriveDay)}${plan.reachable ? '' : '  ·  NOT ENOUGH FUEL'}`, color: plan.reachable && !plan.late ? INK.cream : INK.warn },
+  ];
+  for (const hz of plan.hazards) lines.push({ text: `${hz.label}  −${Math.ceil(hz.hull)} HULL`, color: INK.warn });
+  ctx.font = font(13, { bold: true, mono: true });
+  const w = Math.max(...lines.map((l) => ctx.measureText(l.text).width)) + 18;
+  const h = lines.length * 18 + 10;
+  const tx = Math.max(310, Math.min(970 - w, mx - w / 2));
+  const ty = Math.max(70, Math.min(740 - h, my - h - 12));
+  ctx.fillStyle = 'rgba(6,10,21,0.9)';
+  ctx.fillRect(tx, ty, w, h);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(tx + 0.5, ty + 0.5, w - 1, h - 1);
+  lines.forEach((l, i) => {
+    ctx.fillStyle = l.color;
+    ctx.fillText(l.text, tx + 9, ty + 20 + i * 18);
+  });
+  ctx.restore();
+}
+
+function drawPulses(ctx, expedition, camera) {
+  for (const pulse of expedition.pulses) {
+    const p = worldToScreen(camera, pulse.x, pulse.y);
+    const r = pulse.r * camera.zoom;
+    const fade = pulse.r >= pulse.chartR ? Math.max(0, 1 - (pulse.age - pulse.chartR / 820) / 0.6) : 1;
+    ctx.save();
+    const g = ctx.createRadialGradient(p.x, p.y, Math.max(0, r - 50), p.x, p.y, r);
+    g.addColorStop(0, 'rgba(95,240,210,0)');
+    g.addColorStop(1, `rgba(95,240,210,${0.22 * fade})`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = `rgba(95,240,210,${0.95 * fade})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(95,240,210,${0.5 * fade})`;
+    ctx.setLineDash([4, 6]);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, Math.min(r, pulse.deepR * camera.zoom), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+/** Draws the whole flight view of the chart. */
+export function drawFlightChart(ctx, expedition, camera, time) {
+  const { sector, ship } = expedition;
+  drawPaper(ctx, camera, sector, time);
+  drawGraticule(ctx, camera, sector);
+  drawRegions(ctx, camera, sector);
+  drawVeil(ctx, camera, sector, expedition.veilOpen, time);
+  drawHazards(ctx, camera, sector, time);
+  drawOrbits(ctx, camera, sector);
+  drawRangeRings(ctx, expedition, camera);
+  drawPulses(ctx, expedition, camera);
+  drawBodies(ctx, expedition, camera, time, true);
+  drawFlashes(ctx, expedition, camera);
+  drawRoute(ctx, expedition, camera);
+  const toScreen = (x, y) => worldToScreen(camera, x, y);
+  drawTrail(ctx, ship.trail, toScreen);
+  const p = toScreen(ship.x, ship.y);
+  drawVelocityTick(ctx, ship, p.x, p.y, camera.zoom);
+  drawShip(ctx, ship, p.x, p.y, 40, time, expedition.course?.mode ?? 'burn');
+}
+
+/** The scan's deep-read radius around the ship, shown faintly while a target is picked. */
+export function deepReadRadius(expedition) {
+  return scanRanges(expedition).deep;
+}
+
+// ---- the whole-sector plate ----------------------------------------------------------------
+
+/**
+ * Draws the whole sector into a rectangle: regions, the Veil, hazards, charted bodies by
+ * survey state, the route flown so far and the ship. Used by the minimap, the chart
+ * overlay (M) and the results screen.
+ */
+export function drawSectorPlate(ctx, expedition, rect, time, { detail = false, route = true } = {}) {
+  const { sector, ship } = expedition;
+  const s = Math.min(rect.w / sector.width, rect.h / sector.height);
+  const ox = rect.x + (rect.w - sector.width * s) / 2;
+  const oy = rect.y + (rect.h - sector.height * s) / 2;
+  const P = (x, y) => ({ x: ox + x * s, y: oy + y * s });
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(rect.x, rect.y, rect.w, rect.h);
+  ctx.clip();
+  ctx.fillStyle = INK.paperDeep;
+  ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+  // Region tints: deeper is warmer.
+  TIER_BANDS.forEach((band, i) => {
+    const a = P(band.x0, 0);
+    const b = P(band.x1, sector.height);
+    ctx.fillStyle = ['rgba(60,90,140,0.16)', 'rgba(120,90,60,0.16)', 'rgba(150,70,50,0.18)', 'rgba(200,140,40,0.2)'][i];
+    ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
+    if (detail) {
+      ctx.font = font(Math.max(10, 13 * (rect.w / 900)), { italic: true, bold: true });
+      ctx.fillStyle = 'rgba(224,187,108,0.6)';
+      ctx.textAlign = 'center';
+      ctx.fillText(band.name, (a.x + b.x) / 2, a.y + 18);
+      ctx.font = font(Math.max(9, 11 * (rect.w / 900)), { bold: true });
+      ctx.fillStyle = 'rgba(243,231,200,0.5)';
+      ctx.fillText(['COMMON FINDS', 'UNCOMMON FINDS', 'RARE FINDS', 'LEGENDARY WONDERS'][i], (a.x + b.x) / 2, b.y - 8);
+    }
+  });
+  const tex = veilTexture(sector);
+  const vp = P(tex.x0, 0);
+  ctx.globalAlpha = expedition.veilOpen ? 0.5 : 0.95;
+  ctx.drawImage(tex.canvas, vp.x, vp.y, tex.canvas.width * tex.scale * s, tex.canvas.height * tex.scale * s);
+  ctx.globalAlpha = 1;
+  for (const h of sector.hazards) {
+    const p = P(h.x, h.y);
+    ctx.fillStyle = h.kind === 'storm' ? 'rgba(127,230,255,0.22)' : 'rgba(200,190,170,0.2)';
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, h.r * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(224,187,108,0.18)';
+  ctx.lineWidth = 1;
+  for (let gx = 500; gx < sector.width; gx += 500) {
+    const a = P(gx, 0);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(a.x, a.y + sector.height * s);
+    ctx.stroke();
+  }
+  for (let gy = 500; gy < sector.height; gy += 500) {
+    const a = P(0, gy);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(a.x + sector.width * s, a.y);
+    ctx.stroke();
+  }
+  for (const b of sector.bodies) {
+    const stellar = b.kind === 'star' || b.kind === 'pulsar';
+    if (!b.charted && !stellar) continue;
+    const p = P(b.x, b.y);
+    const d = b.discoveryId ? discoveryById(b.discoveryId) : null;
+    const found = d && expedition.found.some((f) => f.id === d.id);
+    if (stellar) {
+      const r = detail ? 5 : 2.5;
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 3);
+      g.addColorStop(0, b.star.color);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r * 3, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (b.kind === 'station') {
+      ctx.strokeStyle = INK.good;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(p.x - 3, p.y - 3, 6, 6);
+    } else {
+      ctx.fillStyle = b.look?.base ?? '#c8c0a8';
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, detail ? Math.max(2.5, b.radius * s * 1.6) : 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    if (found) {
+      ctx.strokeStyle = RARITY[d.rarity].color;
+      ctx.lineWidth = detail ? 2 : 1.2;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, detail ? 8 : 4, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (detail && (stellar || b.kind === 'station' || found)) {
+      ctx.font = font(11, { italic: !stellar, bold: b.kind === 'station' });
+      ctx.fillStyle = found ? RARITY[d.rarity].color : stellar ? (b.scanned ? INK.cream : 'rgba(243,231,200,0.45)') : INK.gold;
+      ctx.textAlign = 'left';
+      ctx.fillText(found ? d.name : stellar && !b.scanned ? `${b.name}  ?` : b.name, p.x + 9, p.y + 4);
+    }
+  }
+  if (route && expedition.track.length > 1) {
+    ctx.strokeStyle = 'rgba(255,170,80,0.9)';
+    ctx.lineWidth = detail ? 2.2 : 1.4;
+    ctx.beginPath();
+    expedition.track.forEach((t, i) => {
+      const p = P(t.x, t.y);
+      if (i === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    });
+    const sp = P(ship.x, ship.y);
+    ctx.lineTo(sp.x, sp.y);
+    ctx.stroke();
+    if (detail) {
+      // A tick at each new day of the voyage, so the route reads as time as well as distance.
+      ctx.fillStyle = '#ffd9a0';
+      let lastDay = 0;
+      for (const t of expedition.track) {
+        if (Math.floor(t.day) === lastDay) continue;
+        lastDay = Math.floor(t.day);
+        const p = P(t.x, t.y);
+        ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3);
+      }
+    }
+  }
+  if (!expedition.ending) {
+    const sp = P(ship.x, ship.y);
+    ctx.strokeStyle = hexAlpha(INK.burn, 0.7);
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.arc(sp.x, sp.y, rangeFor(expedition.ledger, expedition.driveMode) * s, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.save();
+    ctx.translate(sp.x, sp.y);
+    ctx.rotate(ship.angle);
+    ctx.fillStyle = INK.cream;
+    ctx.beginPath();
+    ctx.moveTo(7, 0);
+    ctx.lineTo(-5, -4.5);
+    ctx.lineTo(-3, 0);
+    ctx.lineTo(-5, 4.5);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+  return { scale: s, ox, oy };
+}
