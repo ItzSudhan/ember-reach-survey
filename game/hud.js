@@ -352,7 +352,18 @@ export function drawReadout(ctx, expedition, x, y, w, h) {
       ctx.fillText(d.name, x + 14, cy + 19);
       ctx.font = font(12, { bold: true });
       ctx.fillStyle = INK.good;
-      wrapText(ctx, d.effectText, w - 132).forEach((l, i) => ctx.fillText(l, x + 14, cy + 37 + i * 15));
+      const effect = wrapText(ctx, d.effectText, w - 132);
+      effect.forEach((l, i) => ctx.fillText(l, x + 14, cy + 37 + i * 15));
+      if (r.lead) {
+        // Where the find's data point: the next move it suggests.
+        const ly = cy + 37 + effect.length * 15 + 10;
+        ctx.fillStyle = INK.scan;
+        ctx.font = font(13, { bold: true });
+        ctx.fillText('◎ LEAD · A WONDER', x + 14, ly);
+        ctx.font = font(12, { bold: true });
+        ctx.fillStyle = INK.creamDim;
+        ctx.fillText(`~${r.lead.dist} out to the ${r.lead.bearing}`, x + 14, ly + 17);
+      }
     } else if (r.signal) {
       ctx.fillStyle = INK.scan;
       ctx.font = font(14, { bold: true });

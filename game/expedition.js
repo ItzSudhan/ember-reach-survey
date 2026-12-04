@@ -346,9 +346,9 @@ export function applyDiscovery(expedition, body, discovery, x, y) {
     if (echo) {
       echo.lead = true;
       rememberEcho(expedition, echo);
-      gain.lead = true;
+      gain.lead = { dist: Math.round(echo.dist / 50) * 50, bearing: echo.bearing };
       expedition.events.push({ type: 'lead' });
-      writeLog(log, ledger.day, `Its data point to another wonder ~${Math.round(echo.dist / 50) * 50} out to the ${echo.bearing}.`, 'info');
+      writeLog(log, ledger.day, `Its data point to another wonder ~${gain.lead.dist} out to the ${echo.bearing}.`, 'info');
     } else {
       const unread = expedition.sector.bodies.some((b) => b.discoveryId && !b.scanned && b !== body && isWonder(discoveryById(b.discoveryId)) && !expedition.found.some((f) => f.id === b.discoveryId));
       writeLog(log, ledger.day, unread ? 'Its data agree with an echo already heard.' : 'Its data point nowhere new: no wonder is left unread.', 'info');
@@ -406,8 +406,13 @@ function deepScan(expedition, body, pulse = null) {
   const shown = discovery && (discovery.where === 'orbit' || expedition.found.some((f) => f.id === discovery.id)) ? discovery : null;
   const findOnPanel = expedition.readout?.discovery && expedition.readout.t < 3;
   if ((firstTime || (discovery && !knownBefore)) && (shown || discovery || !findOnPanel)) {
-    expedition.readout = { ...readBody(body, shown), bodyId: body.id, t: 0, signal: Boolean(discovery && !shown), echo };
+    expedition.readout = { ...readBody(body, shown), bodyId: body.id, t: 0, signal: Boolean(discovery && !shown), echo, lead: leadOf(expedition, shown) };
   }
+}
+
+/** The lead a find gave when it was made ({ dist, bearing }), if it gave one. */
+function leadOf(expedition, discovery) {
+  return (discovery && expedition.found.find((f) => f.id === discovery.id)?.gain.lead) || null;
 }
 
 // ---- the step -----------------------------------------------------------------------------
@@ -616,7 +621,7 @@ function stepSurface(expedition, dt, controls) {
       const discovery = discoveryById(site.discoveryId);
       applyDiscovery(expedition, body, discovery, body.x, body.y);
       body.surfaceDone = true;
-      expedition.readout = { ...readBody(body, discovery), bodyId: body.id, t: 0, signal: false };
+      expedition.readout = { ...readBody(body, discovery), bodyId: body.id, t: 0, signal: false, lead: leadOf(expedition, discovery) };
     } else {
       const r = site.reward;
       if (r.fuel) addFuel(ledger, r.fuel, site.label);

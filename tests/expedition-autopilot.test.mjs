@@ -353,6 +353,7 @@ for (const seed of [1, 2, 3, 7, 42, 'reach']) {
   const lead = e.echoes.at(-1);
   check(lead?.lead && lead.fromId === from.id && wonderHost(lead.hostId), 'a rare find gives a lead to an unread wonder');
   check(e.log.entries.some((l) => l.text.startsWith('Its data point to another wonder')), 'and the log says which way');
+  check(e.found.at(-1).gain.lead?.bearing === lead.bearing && e.found.at(-1).gain.lead.dist > 0, 'the find keeps its lead for the readout');
   applyDiscovery(e, from, discoveryById('glow-ocean'), from.x, from.y);
   const second = e.echoes.at(-1);
   check(second?.lead && second !== lead && second.hostId !== lead.hostId && wonderHost(second.hostId), 'a second lead points at another wonder');
