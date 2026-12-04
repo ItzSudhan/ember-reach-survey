@@ -449,6 +449,11 @@ let labelLines = [];
 // World and station names as drawn this frame, for the LARK's drift label to keep off.
 let nameBlocks = [];
 
+/** Whether a screen box would cover a world's or station's name on the flight chart drawn last. */
+export function coversName(x0, y0, x1, y1) {
+  return nameBlocks.some((b) => x0 < b.x1 && x1 > b.x0 && y0 < b.y1 && y1 > b.y0);
+}
+
 function overlapsBlock(x0, y0, x1, y1) {
   if (labelBlocks.some((b) => x0 < b.x1 && x1 > b.x0 && y0 < b.y1 && y1 > b.y0)) return true;
   return labelLines.some((line) => segmentCrosses(line, x0, y0, x1, y1));
@@ -886,7 +891,7 @@ export function drawFlightChart(ctx, expedition, camera, time, { markers = false
   const toScreen = (x, y) => worldToScreen(camera, x, y);
   drawTrail(ctx, ship.trail, toScreen);
   const p = toScreen(ship.x, ship.y);
-  const labelFits = (x0, y0, x1, y1) => !overlapsBlock(x0, y0, x1, y1) && !nameBlocks.some((b) => x0 < b.x1 && x1 > b.x0 && y0 < b.y1 && y1 > b.y0);
+  const labelFits = (x0, y0, x1, y1) => !overlapsBlock(x0, y0, x1, y1) && !coversName(x0, y0, x1, y1);
   drawVelocityTick(ctx, ship, p.x, p.y, camera.zoom, labelFits);
   // The LARK is drawn at a fixed screen length, larger than its scale, so it reads at any zoom.
   drawShip(ctx, ship, p.x, p.y, SHIP_SCREEN_LENGTH, time, expedition.course?.mode ?? 'burn');

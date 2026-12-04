@@ -4,7 +4,7 @@
 import { createExpedition, stepExpedition, selectTarget, queueStop, dropLastStop, clearTarget, engage, toggleDriveMode, scan, land, liftOff, fileSurvey } from './expedition.js';
 import { refuelAndRepair, buyRumour, fitTank } from './station-trade.js';
 import { drawFlightHud, drawCallout, drawControlsStrip, drawTopBar, drawReadout, drawLogPanel, LAYOUT } from './hud.js';
-import { drawFlightChart, bodyScreenRadius, edgeMarkerHits } from './star-chart.js';
+import { drawFlightChart, bodyScreenRadius, edgeMarkerHits, coversName } from './star-chart.js';
 import { plateToWorld, worldToPlate } from './sector-plate.js';
 import { createCamera, followShip, screenToWorld, worldToScreen, VIEW_W, VIEW_H } from './chart-camera.js';
 import { drawSurface, drawRoverPanel, SURFACE_CONTROLS } from './surface-view.js';
@@ -196,7 +196,9 @@ function voyageEnd(exp, mode) {
  * A dashed gold ring of radius `r` round screen point `p`, and the trip's fuel in both drives
  * on a tag kept inside `bounds` (the open chart by default), headed by `name` if given.
  */
-function drawPriceRing(exp, b, p, r, bounds = { x0: 316, x1: 966, y0: 76, y1: 700 }, name = '') {
+function drawPriceRing(exp, b, p, r, bounds = null, name = '') {
+  const avoidNames = !bounds; // the flight chart's names are known; the sector chart's are not
+  bounds ??= { x0: 316, x1: 966, y0: 76, y1: 700 };
   const m = input.mouse;
   // With SHIFT held the world would be added as the voyage's next stop, so it is priced from
   // where the voyage ends, not from where the LARK is.
@@ -222,8 +224,10 @@ function drawPriceRing(exp, b, p, r, bounds = { x0: 316, x1: 966, y0: 76, y1: 70
   ];
   ctx.font = font(12, { bold: true, mono: true });
   const w = ctx.measureText(parts.map((s) => s.text).join('')).width + 14;
-  const x = Math.max(bounds.x0, Math.min(bounds.x1 - w, m.x + 14));
-  const y = Math.max(bounds.y0, Math.min(bounds.y1, m.y + 18));
+  // Below right of the pointer; on the flight chart, another corner of it if that hides a name.
+  const corners = avoidNames ? [[14, 18], [14, -40], [-w - 14, 18], [-w - 14, -40]] : [[14, 18]];
+  const spots = corners.map(([dx, dy]) => ({ x: Math.max(bounds.x0, Math.min(bounds.x1 - w, m.x + dx)), y: Math.max(bounds.y0, Math.min(bounds.y1, m.y + dy)) }));
+  const { x, y } = spots.find((s) => !coversName(s.x, s.y, s.x + w, s.y + 20)) ?? spots[0];
   ctx.fillStyle = 'rgba(6,10,21,0.88)';
   ctx.fillRect(x, y, w, 20);
   let tx = x + 7;
