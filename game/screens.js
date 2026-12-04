@@ -306,7 +306,8 @@ export function drawResults(ctx, expedition, time, { newBest = false, reveal = 1
   ctx.font = font(13, { italic: true });
   ctx.fillStyle = INK.creamDim;
   const L = expedition.ledger;
-  ctx.fillText(`Day ${Math.floor(end.day)} · ${Math.round(L.fuelBurned)} fuel burned · ${Math.round(L.hullLost)} hull lost`, 40, 368);
+  const jobs = expedition.jobsDone ? ` · ${expedition.jobsDone} job${expedition.jobsDone > 1 ? 's' : ''} done` : '';
+  ctx.fillText(`Day ${Math.floor(end.day)} · ${Math.round(L.fuelBurned)} fuel burned · ${Math.round(L.hullLost)} hull lost${jobs}`, 40, 368);
   ctx.fillText(`Flown: ${Math.round(L.distance.burn)} on BURN, ${Math.round(L.distance.drift)} on DRIFT`, 40, 385);
   if (end.keep < 1) ctx.fillText(`Only ${Math.round(end.keep * 100)}% of the find value reached home.`, 40, 402);
   ctx.restore();

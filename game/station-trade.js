@@ -112,6 +112,7 @@ export function settleJob(expedition, body) {
   earnCredits(expedition.ledger, job.pay, `Job for ${job.stationName}`);
   writeLog(expedition.log, expedition.ledger.day, `Job done: ${job.starName} read for ${job.stationName}, +${job.pay}₡.`, 'fuel');
   expedition.job = null;
+  expedition.jobsDone += 1;
   expedition.events.push({ type: 'pickup' });
   return true;
 }

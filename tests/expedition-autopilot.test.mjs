@@ -337,7 +337,7 @@ for (const seed of [1, 2, 3, 7, 42, 'reach']) {
   scan(e);
   for (let i = 0; i < 90 && e.job; i++) stepExpedition(e, 1 / 30, idle);
   check(e.job === null && star.scanned && e.log.entries.some((l) => l.text.startsWith('Job done')), 'reading the star settles the job');
-  check(e.ledger.credits >= before + offer.pay, `and pays its ${offer.pay}₡`);
+  check(e.ledger.credits >= before + offer.pay && e.jobsDone === 1, `and pays its ${offer.pay}₡, counted for the results`);
 }
 
 // 3c. The planner prices the leg home from the end of a course against the tank left there.

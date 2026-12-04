@@ -46,6 +46,7 @@ export function createExpedition(seed) {
     rumours: 0,
     tankFits: 0,
     job: null, // a station's survey job, taken with J: { stationName, starId, starName, pay }
+    jobsDone: 0,
     hold: null, // station-keeping: { bodyId, dx, dy } while the LARK rides beside a world
     callout: null,
     calloutQueue: [],
