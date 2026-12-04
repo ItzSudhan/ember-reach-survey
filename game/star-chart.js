@@ -347,10 +347,7 @@ function surveyMark(ctx, expedition, body, x, y, r) {
       ctx.fillRect(x + Math.cos(a) * (r + 7) - 2, y + Math.sin(a) * (r + 7) - 2, 4, 4);
     }
   } else if (body.scanned && d && d.where === 'surface') {
-    ctx.fillStyle = INK.scan;
-    ctx.font = font(12, { bold: true });
-    ctx.textAlign = 'center';
-    ctx.fillText('▼ SURFACE SIGNAL', x, y - r - 10);
+    // Its words go on with the names (see signalTag), where they can dodge them.
   } else if (!body.scanned && body.kind !== 'star') {
     ctx.strokeStyle = 'rgba(243,231,200,0.6)';
     ctx.setLineDash([3, 3]);
@@ -435,6 +432,35 @@ function drawBodies(ctx, expedition, camera, time, labelled) {
     }
     ctx.restore();
   }
+  for (const s of shown) signalTag(ctx, expedition, s, discs);
+}
+
+/**
+ * A world read with a find still on its surface says so over itself, or under itself when a
+ * name or another world sits above; with both taken, a lone ▼ marks it.
+ */
+function signalTag(ctx, expedition, { b, p, r }, discs) {
+  const d = b.discoveryId ? discoveryById(b.discoveryId) : null;
+  if (!b.scanned || !d || d.where !== 'surface' || expedition.found.some((f) => f.id === d.id)) return;
+  ctx.save();
+  ctx.fillStyle = INK.scan;
+  ctx.font = font(12, { bold: true });
+  ctx.textAlign = 'center';
+  ctx.shadowColor = 'rgba(0,0,0,0.9)';
+  ctx.shadowBlur = 4;
+  const text = '▼ SURFACE SIGNAL';
+  const w = ctx.measureText(text).width + 4;
+  const taken = (y) => {
+    const box = [p.x - w / 2, y - 12, p.x + w / 2, y + 3];
+    return hitsAny(nameBlocks, ...box) || discs.some((o) => o.b !== b && box[0] < o.x + o.r && box[2] > o.x - o.r && box[1] < o.y + o.r && box[3] > o.y - o.r);
+  };
+  const y = [p.y - r - 10, p.y + r + 22].find((row) => !taken(row));
+  if (y === undefined) ctx.fillText('▼', p.x, p.y - r - 10);
+  else {
+    ctx.fillText(text, p.x, y);
+    nameBlocks.push({ x0: p.x - w / 2, y0: y - 12, x1: p.x + w / 2, y1: y + 3 });
+  }
+  ctx.restore();
 }
 
 function drawFlashes(ctx, expedition, camera) {
