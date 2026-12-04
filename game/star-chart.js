@@ -370,13 +370,14 @@ function drawBodies(ctx, expedition, camera, time, labelled) {
     ctx.save();
     ctx.font = font(b.kind === 'station' ? 15 : stellar ? 15 : 13, { italic: !stellar && b.kind !== 'station', bold: stellar || b.kind === 'station' });
     ctx.fillStyle = b.kind === 'station' ? INK.gold : stellar ? hexAlpha(b.star.color, 0.95) : INK.cream;
-    // A docked LARK sits off the station's right side; its name then goes on the left.
+    // A docked LARK sits off the station's right side; its name then goes underneath, centred
+    // (on the left it would run under the captain's log at the start of every survey).
     const shipHere = expedition.docked === b;
-    ctx.textAlign = shipHere ? 'right' : 'left';
+    ctx.textAlign = shipHere ? 'center' : 'left';
     ctx.shadowColor = 'rgba(0,0,0,0.9)';
     ctx.shadowBlur = 4;
-    const lx = shipHere ? p.x - r - 8 : p.x + r + 8;
-    const ly = p.y + (stellar ? r + 18 : 4);
+    const lx = shipHere ? p.x : p.x + r + 8;
+    const ly = p.y + (stellar ? r + 18 : shipHere ? r + 30 : 4);
     ctx.fillText(b.name, lx, ly);
     if (stellar && !b.scanned) {
       ctx.font = font(11, { bold: true });

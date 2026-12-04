@@ -6,8 +6,11 @@ import { addFuel, raiseTank, repairHull, passDays, spendCredits } from './fuel-l
 import { listenForEcho, rememberEcho } from './scanner.js';
 import { writeLog } from './captains-log.js';
 
-/** Buys fuel then repairs at a docked station, as far as the credits go. */
-export function refuelAndRepair(expedition) {
+/**
+ * Buys fuel then repairs at a docked station, as far as the credits go. `explain` logs why
+ * nothing was bought (the player asked; the autopilot does not need telling).
+ */
+export function refuelAndRepair(expedition, { explain = false } = {}) {
   const station = expedition.docked;
   if (!station) return false;
   const { ledger } = expedition;
@@ -19,7 +22,11 @@ export function refuelAndRepair(expedition) {
   const hullWanted = Math.floor(ledger.maxHull - ledger.hull);
   const hullAfford = station.repairPrice ? Math.min(hullWanted, Math.floor(ledger.credits / station.repairPrice)) : hullWanted;
   if (hullAfford > 0 && (station.repairPrice === 0 || spendCredits(ledger, hullAfford * station.repairPrice, `Repairs at ${station.name}`))) fixed = repairHull(ledger, hullAfford, `Repairs at ${station.name}`);
-  if (bought + fixed <= 0) return false;
+  if (bought + fixed <= 0) {
+    if (explain && fuelWanted + hullWanted <= 0) writeLog(expedition.log, ledger.day, 'Tanks full and hull sound: nothing to refit.', 'info');
+    else if (explain) writeLog(expedition.log, ledger.day, `${station.name} sells fuel at ${station.fuelPrice}₡ and hull at ${station.repairPrice}₡ a point; we hold ${Math.floor(ledger.credits)}₡.`, 'warn');
+    return false;
+  }
   passDays(ledger, 0.5, `Refit at ${station.name}`);
   writeLog(expedition.log, ledger.day, `Refit at ${station.name}: +${Math.round(bought)} fuel, +${Math.round(fixed)} hull.`, 'fuel');
   expedition.events.push({ type: 'refuel' });

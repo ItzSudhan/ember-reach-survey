@@ -272,7 +272,7 @@ function handleInput() {
       case 'KeyF': case 'Tab': toggleDriveMode(exp); break;
       case 'KeyE': scan(exp); break;
       case 'KeyL': if (exp.mode === 'surface') liftOff(exp); else land(exp, { explain: true }); break;
-      case 'KeyR': refuelAndRepair(exp); break;
+      case 'KeyR': refuelAndRepair(exp, { explain: true }); break;
       case 'KeyB': buyRumour(exp); break;
       case 'KeyU': fitTank(exp); break;
       case 'Enter': fileSurvey(exp); break;
