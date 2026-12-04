@@ -14,10 +14,16 @@ mkdirSync(join(root, 'screenshots'), { recursive: true });
 
 const chrome = await launch();
 let failed = false;
+let page = null;
 try {
-  for (const shot of shots) {
-    if (only.length && !only.some((o) => shot.name.includes(o))) continue;
-    const page = await chrome.open(shot.query);
+  // One tab for every shot: each new tab pays the software GPU's warm-up again.
+  // A loaded machine can stall Chrome's DevTools link now and then: a shot that times out is
+  // tried again in a fresh tab (the render itself is deterministic, so a retry is the same picture).
+  async function capture(shot) {
+    if (page) {
+      page.errors.length = 0;
+      await page.goto(shot.query);
+    } else page = await chrome.open(shot.query);
     await page.waitFor('document.body.dataset.ready === "yes"', 60000);
     await chrome.sleep(200);
     let quality = 92;
@@ -26,11 +32,27 @@ try {
       quality -= 4;
       bytes = await page.jpeg(quality);
     }
+    return { bytes, quality };
+  }
+  for (const shot of shots) {
+    if (only.length && !only.some((o) => shot.name.includes(o))) continue;
+    let result = null;
+    for (let attempt = 1; !result; attempt++) {
+      try {
+        result = await capture(shot);
+      } catch (err) {
+        if (attempt >= 3) throw err;
+        console.error(`${shot.name}: ${err.message}; trying again in a fresh tab`);
+        page?.close().catch(() => null);
+        page = null;
+      }
+    }
+    const { bytes, quality } = result;
     writeFileSync(join(root, 'screenshots', shot.name), bytes);
     console.log(`${shot.name.padEnd(16)} ${shot.query.padEnd(28)} q${quality} ${(bytes.length / 1024).toFixed(0)} KiB${page.errors.length ? `  ERRORS: ${page.errors.join(' | ')}` : ''}`);
     if (page.errors.length) failed = true;
-    page.close();
   }
+  await page?.close();
 } finally {
   await chrome.close();
 }

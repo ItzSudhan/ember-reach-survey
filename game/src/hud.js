@@ -5,9 +5,10 @@
 import { INK, font, drawPanel, wrapText, drawGauge } from './palette.js';
 import { RARITY, discoveryById, DISCOVERY_COUNT, CONTRACT_WONDERS } from './discovery-table.js';
 import { DRIVE_MODES } from './route-planner.js';
-import { drawSectorPlate, worldToScreen, VIEW_W, VIEW_H } from './star-chart.js';
+import { drawSectorPlate, worldToScreen, calloutBox, VIEW_W, VIEW_H } from './star-chart.js';
 import { wondersFound, routeHome } from './expedition.js';
 import { scanRanges } from './scanner.js';
+import { drawBody } from './planet-painter.js';
 
 export const LAYOUT = {
   top: 60,
@@ -80,14 +81,19 @@ export function drawLogPanel(ctx, log, x, y, w, h, title = "CAPTAIN'S LOG") {
   ctx.font = font(13);
   const blocks = [];
   let used = 0;
-  for (let i = log.entries.length - 1; i >= 0 && used < h - 24; i--) {
+  // Newest at the bottom; only whole entries, so no half-cut line sits under the title.
+  for (let i = log.entries.length - 1; i >= 0; i--) {
     const e = log.entries[i];
     const lines = wrapText(ctx, e.text, w - 62);
     const height = lines.length * 16 + 5;
+    if (used + height > h - 26) break;
     blocks.unshift({ e, lines, height });
     used += height;
   }
-  let cy = y + h - 10 - blocks.reduce((s, b) => s + b.height, 0) + 13;
+  // A full panel shares its leftover sliver out between the entries instead of a gap on top.
+  const full = blocks.length < log.entries.length;
+  const gap = full && blocks.length > 1 ? Math.min(6, (h - 26 - used) / (blocks.length - 1)) : 0;
+  let cy = y + h - 10 - used - gap * (blocks.length - 1) + 13;
   for (const { e, lines, height } of blocks) {
     ctx.font = font(11, { bold: true, mono: true });
     ctx.fillStyle = INK.goldDim;
@@ -105,7 +111,7 @@ export function drawLogPanel(ctx, log, x, y, w, h, title = "CAPTAIN'S LOG") {
     ctx.font = font(13, { bold: e.tone === 'wonder' || e.tone === 'find' });
     ctx.fillStyle = color;
     lines.forEach((line, i) => ctx.fillText(line, x + 56, cy + i * 16));
-    cy += height;
+    cy += height + gap;
   }
   ctx.restore();
 }
@@ -227,6 +233,30 @@ export function drawReadout(ctx, expedition, x, y, w, h) {
     ctx.fillStyle = INK.creamDim;
     wrapText(ctx, 'Press E to pulse. The wave charts what it touches and reads the hidden trait of worlds inside the inner ring.', w - 28).forEach((l, i) => ctx.fillText(l, x + 14, y + 34 + i * 18));
   } else {
+    // A portrait of the body read, in scan brackets, in the panel's lower right.
+    const body = expedition.sector.bodies.find((b) => b.id === r.bodyId);
+    if (body) {
+      const px = x + w - 54;
+      const py = y + h - 66;
+      const pr = body.kind === 'star' || body.kind === 'pulsar' ? 16 : body.look?.rings ? 19 : 26;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x + w - 112, y + h - 124, 106, 96);
+      ctx.clip();
+      drawBody(ctx, body, px, py, pr, expedition.time);
+      ctx.restore();
+      ctx.strokeStyle = INK.scan;
+      ctx.lineWidth = 1.5;
+      for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        const cx = px + sx * 44;
+        const cy = py + sy * 40;
+        ctx.beginPath();
+        ctx.moveTo(cx - sx * 10, cy);
+        ctx.lineTo(cx, cy);
+        ctx.lineTo(cx, cy - sy * 10);
+        ctx.stroke();
+      }
+    }
     ctx.font = font(11, { bold: true });
     ctx.fillStyle = INK.scan;
     ctx.fillText(r.kind, x + 14, y + 28);
@@ -251,7 +281,7 @@ export function drawReadout(ctx, expedition, x, y, w, h) {
       ctx.fillText(d.name, x + 14, cy + 19);
       ctx.font = font(12, { bold: true });
       ctx.fillStyle = INK.good;
-      wrapText(ctx, d.effectText, w - 28).forEach((l, i) => ctx.fillText(l, x + 14, cy + 37 + i * 15));
+      wrapText(ctx, d.effectText, w - 132).forEach((l, i) => ctx.fillText(l, x + 14, cy + 37 + i * 15));
     } else if (r.signal) {
       ctx.fillStyle = INK.scan;
       ctx.font = font(14, { bold: true });
@@ -267,7 +297,7 @@ export function drawReadout(ctx, expedition, x, y, w, h) {
   }
   ctx.font = font(11, { bold: true, mono: true });
   ctx.fillStyle = expedition.scanCooldown > 0 ? INK.goldDim : INK.scan;
-  ctx.fillText(`${expedition.scanCooldown > 0 ? 'RECHARGING' : 'SCANNER READY [E]'}  ·  ${Math.round(ranges.chart)}/${Math.round(ranges.deep)}`, x + 14, y + h - 12);
+  ctx.fillText(`${expedition.scanCooldown > 0 ? 'RECHARGING' : 'SCAN READY [E]'}  ·  RANGE ${Math.round(ranges.chart)}  ·  DEEP ${Math.round(ranges.deep)}`, x + 14, y + h - 12);
   ctx.restore();
 }
 
@@ -314,10 +344,7 @@ export function drawCallout(ctx, expedition, camera) {
   const color = RARITY[d.rarity].color;
   const appear = Math.min(1, c.t / 0.25);
   const fade = c.t > 4 ? Math.max(0, 1 - (c.t - 4) / 0.5) : 1;
-  const w = 430;
-  const h = 128;
-  const x = VIEW_W / 2 - w / 2 - (camera ? 20 : 0);
-  const y = 86;
+  const { x, y, w, h } = calloutBox(Boolean(camera));
   ctx.save();
   ctx.globalAlpha = fade;
   if (camera && expedition.mode === 'flight') {

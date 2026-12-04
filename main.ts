@@ -10,6 +10,10 @@
 // Play it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// The output depends only on the files in the repository (no clock, no randomness), so two
+// runs give identical bytes. Before a release: node tests/expedition-autopilot.test.mjs (the
+// seeded captain flies whole expeditions), node tests/chrome-smoke.test.mjs (headless Chrome,
+// no console errors) and node tools/take-shots.mjs (re-renders shots.json into screenshots/).
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';

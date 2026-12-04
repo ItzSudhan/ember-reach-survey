@@ -6,6 +6,7 @@ import { INK, font, drawPanel, drawGauge } from './palette.js';
 import { groundHeight, SURFACE_W, SURFACE_H } from './planet-surface.js';
 import { RARITY, discoveryById } from './discovery-table.js';
 import { BATTERY_PER_UNIT, atLander } from './rover.js';
+import { hexAlpha } from './planet-painter.js';
 
 const terrainCache = new Map();
 
@@ -118,6 +119,45 @@ function drawLander(ctx, surface, rover, time) {
 
 function siteGlyph(ctx, site, time) {
   const { x, y } = site;
+  if (site.kind === 'discovery' && site.done) {
+    // The find itself, unearthed: a cluster of shards in its rarity's colour, lit from below.
+    const color = RARITY[discoveryById(site.discoveryId).rarity].color;
+    const glow = ctx.createRadialGradient(x, y, 0, x, y, 70);
+    glow.addColorStop(0, hexAlpha(color, 0.55 + Math.sin(time * 3) * 0.1));
+    glow.addColorStop(1, hexAlpha(color, 0));
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(x, y, 70, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(20,12,10,0.55)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 8, 34, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+    const shards = [[-24, 22, -0.5], [-13, 38, -0.25], [-3, 52, -0.05], [9, 42, 0.18], [20, 28, 0.42], [-7, 24, 0.5], [14, 18, -0.6]];
+    for (const [dx, tall, lean] of shards) {
+      const bx = x + dx;
+      const by = y + 8;
+      const tx = bx + Math.sin(lean) * tall;
+      const ty = by - Math.cos(lean) * tall;
+      const half = 4 + tall * 0.09;
+      const g = ctx.createLinearGradient(bx, by, tx, ty);
+      g.addColorStop(0, hexAlpha(color, 0.75));
+      g.addColorStop(1, '#ffffff');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(bx - half, by);
+      ctx.lineTo(tx - half * 0.5, ty + half);
+      ctx.lineTo(tx, ty);
+      ctx.lineTo(tx + half * 0.5, ty + half);
+      ctx.lineTo(bx + half, by);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = hexAlpha(color, 0.9);
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    return;
+  }
   if (site.kind === 'discovery') {
     const d = discoveryById(site.discoveryId);
     const color = RARITY[d.rarity].color;
@@ -180,7 +220,7 @@ function drawSites(ctx, surface, rover, time) {
     ctx.shadowColor = 'rgba(0,0,0,0.9)';
     ctx.shadowBlur = 4;
     const label = site.done ? (site.kind === 'discovery' ? `✓ ${discoveryById(site.discoveryId).name}` : `✓ ${site.label}`) : site.kind === 'discovery' ? '▼ SURFACE SIGNAL ?' : site.label;
-    ctx.fillText(label, site.x, site.y - 40);
+    ctx.fillText(label, site.x, site.y - (site.done && site.kind === 'discovery' ? 62 : 40));
     if (!site.done) {
       const cost = Math.hypot(site.x - rover.x, site.y - rover.y) * BATTERY_PER_UNIT;
       ctx.font = font(12, { bold: true, mono: true });
@@ -193,46 +233,78 @@ function drawSites(ctx, surface, rover, time) {
 
 function drawRover(ctx, rover, time) {
   ctx.save();
+  const S = 1.6; // the rover is drawn at 1.6x its 34-unit plan so it reads at a glance
   ctx.fillStyle = 'rgba(20,14,8,0.45)';
   for (const t of rover.tracks) {
-    const nx = -Math.sin(t.a) * 9;
-    const ny = Math.cos(t.a) * 9;
-    ctx.fillRect(t.x + nx - 1.5, t.y + ny - 1.5, 3, 3);
-    ctx.fillRect(t.x - nx - 1.5, t.y - ny - 1.5, 3, 3);
+    const nx = -Math.sin(t.a) * 12 * S;
+    const ny = Math.cos(t.a) * 12 * S;
+    ctx.fillRect(t.x + nx - 2, t.y + ny - 2, 4, 4);
+    ctx.fillRect(t.x - nx - 2, t.y - ny - 2, 4, 4);
   }
   ctx.translate(rover.x, rover.y);
   ctx.rotate(rover.angle);
   // Headlight cone.
-  const g = ctx.createLinearGradient(14, 0, 90, 0);
-  g.addColorStop(0, 'rgba(255,245,200,0.35)');
+  const g = ctx.createLinearGradient(20, 0, 150, 0);
+  g.addColorStop(0, 'rgba(255,245,200,0.4)');
   g.addColorStop(1, 'rgba(255,245,200,0)');
   ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.moveTo(14, -6);
-  ctx.lineTo(90, -26);
-  ctx.lineTo(90, 26);
-  ctx.lineTo(14, 6);
+  ctx.moveTo(22, -9);
+  ctx.lineTo(150, -44);
+  ctx.lineTo(150, 44);
+  ctx.lineTo(22, 9);
   ctx.fill();
-  ctx.fillStyle = '#1b1712';
-  for (const wx of [-12, 0, 12]) {
-    for (const side of [-1, 1]) {
-      ctx.fillRect(wx - 4, side * 12 - 3, 8, 6);
-      ctx.fillStyle = Math.floor(rover.wheel + wx) % 2 ? '#3b342a' : '#1b1712';
-    }
-  }
-  ctx.fillStyle = '#e6d3a6';
-  ctx.strokeStyle = '#3a2c14';
-  ctx.lineWidth = 1.5;
-  ctx.fillRect(-17, -10, 32, 20);
-  ctx.strokeRect(-17, -10, 32, 20);
-  ctx.fillStyle = '#c0582c';
-  ctx.fillRect(-17, -3, 32, 6);
-  ctx.fillStyle = '#2b5f78';
-  ctx.fillRect(8, -7, 6, 14);
-  ctx.strokeStyle = INK.scan;
+  ctx.scale(S, S);
+  // Drop shadow, then six wheels on two rocker arms.
+  ctx.fillStyle = 'rgba(10,6,4,0.4)';
+  ctx.fillRect(-17, -13, 36, 30);
+  ctx.strokeStyle = '#4a4034';
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.arc(-8, 0, 6, time * 2, time * 2 + 4);
+  ctx.moveTo(-13, -12);
+  ctx.lineTo(13, -12);
+  ctx.moveTo(-13, 12);
+  ctx.lineTo(13, 12);
+  ctx.stroke();
+  for (const wx of [-13, 0, 13]) {
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = '#1b1712';
+      ctx.fillRect(wx - 4.5, side * 12 - 3.5, 9, 7);
+      // Tread bars that roll with the wheel.
+      ctx.fillStyle = '#4b4236';
+      const phase = ((rover.wheel * 3 + wx) % 3 + 3) % 3;
+      for (let k = 0; k < 3; k++) ctx.fillRect(wx - 4.5 + ((k * 3 + phase) % 9), side * 12 - 3.5, 1.2, 7);
+    }
+  }
+  // Body: cream hull, rust stripe, solar deck, mast camera and dish.
+  ctx.fillStyle = '#e6d3a6';
+  ctx.strokeStyle = '#3a2c14';
+  ctx.lineWidth = 1.2;
+  ctx.fillRect(-15, -8, 28, 16);
+  ctx.strokeRect(-15, -8, 28, 16);
+  ctx.fillStyle = '#2d4560';
+  ctx.fillRect(-14, -7, 14, 14);
+  ctx.strokeStyle = 'rgba(160,200,230,0.55)';
+  ctx.lineWidth = 0.6;
+  for (let k = 1; k < 4; k++) {
+    ctx.beginPath();
+    ctx.moveTo(-14 + k * 3.5, -7);
+    ctx.lineTo(-14 + k * 3.5, 7);
+    ctx.moveTo(-14, -7 + k * 3.5);
+    ctx.lineTo(0, -7 + k * 3.5);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#c0582c';
+  ctx.fillRect(1, -8, 4, 16);
+  ctx.fillStyle = '#2b5f78';
+  ctx.fillRect(8, -5, 6, 10);
+  ctx.fillStyle = '#fff3cf';
+  ctx.fillRect(13, -5, 2, 3);
+  ctx.fillRect(13, 2, 2, 3);
+  ctx.strokeStyle = INK.scan;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(-7, 0, 4.5, time * 2, time * 2 + 4);
   ctx.stroke();
   ctx.restore();
 }
@@ -280,7 +352,20 @@ export function drawRoverPanel(ctx, expedition, x, y, w, h) {
     ctx.fillStyle = site.done ? INK.good : site.kind === 'discovery' ? INK.scan : INK.cream;
     const name = site.kind === 'discovery' ? (site.done ? discoveryById(site.discoveryId).name : 'Surface signal') : site.label.toLowerCase().replace(/^./, (c) => c.toUpperCase());
     ctx.fillText(`${site.done ? '✓' : '○'} ${name}`, x + 14, yy);
+    // What each site pays, right-aligned: the reason to spend battery on it.
+    const r = site.reward ?? {};
+    const pays = site.kind === 'discovery' ? (site.done ? RARITY[discoveryById(site.discoveryId).rarity].label : '???')
+      : r.fuel ? `+${r.fuel} FUEL` : r.credits ? `+${r.credits}₡` : r.hull ? `+${r.hull} HULL` : '';
+    ctx.font = font(11, { bold: true, mono: true });
+    ctx.textAlign = 'right';
+    ctx.fillStyle = site.done ? INK.goldDim : INK.gold;
+    ctx.fillText(pays, x + w - 14, yy);
+    ctx.textAlign = 'left';
   });
+  const home = Math.hypot(rover.x - surface.lander.x, rover.y - surface.lander.y) * BATTERY_PER_UNIT;
+  ctx.font = font(12, { bold: true, mono: true });
+  ctx.fillStyle = home > rover.battery ? INK.warn : INK.scan;
+  ctx.fillText(`BACK TO LANDER  ~${Math.ceil(home)}% BATTERY`, x + 14, y + 90 + surface.sites.length * 20 + 12);
   ctx.font = font(12, { italic: true });
   ctx.fillStyle = INK.creamDim;
   ctx.fillText('Park on a beacon to take it. Steep ground', x + 14, y + h - 30);

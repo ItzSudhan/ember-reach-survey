@@ -1,7 +1,7 @@
 // Draws the survey cutter LARK: a fork-nosed needle with a scanner halo amidships and swept
 // aft vanes, its main flame (long and white-hot on BURN, a soft blue on DRIFT), retro jets,
 // the drift trail behind it and the velocity tick that shows where it is sliding.
-import { INK } from './palette.js';
+import { INK, font } from './palette.js';
 
 /** The hull outline, nose along +x, in units of the ship's length. */
 function hullPath(ctx, L) {
@@ -109,16 +109,41 @@ export function drawTrail(ctx, trail, toScreen) {
   if (trail.length < 2) return;
   ctx.save();
   ctx.lineCap = 'round';
-  for (let i = 1; i < trail.length; i++) {
-    const a = toScreen(trail[i - 1].x, trail[i - 1].y);
-    const b = toScreen(trail[i].x, trail[i].y);
-    const f = i / trail.length;
-    ctx.strokeStyle = trail[i].hot ? `rgba(255,160,70,${f * 0.85})` : `rgba(120,200,255,${f * 0.7})`;
-    ctx.lineWidth = 1 + f * 3;
+  const pts = trail.map((t) => toScreen(t.x, t.y));
+  // A soft wake under the line, then the line, then exhaust puffs that thin out with age.
+  for (const pass of ['wake', 'core']) {
+    for (let i = 1; i < pts.length; i++) {
+      const f = i / pts.length;
+      const hot = trail[i].hot;
+      if (pass === 'wake') {
+        ctx.strokeStyle = hot ? `rgba(255,140,60,${f * 0.18})` : `rgba(120,200,255,${f * 0.14})`;
+        ctx.lineWidth = 4 + f * 10;
+      } else {
+        ctx.strokeStyle = hot ? `rgba(255,170,80,${f * 0.85})` : `rgba(140,210,255,${f * 0.75})`;
+        ctx.lineWidth = 0.8 + f * 2.4;
+      }
+      ctx.beginPath();
+      ctx.moveTo(pts[i - 1].x, pts[i - 1].y);
+      ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.stroke();
+    }
+  }
+  for (let i = pts.length - 3; i > 0; i -= 4) {
+    const f = i / pts.length;
+    ctx.fillStyle = trail[i].hot ? `rgba(255,215,150,${f * 0.9})` : `rgba(200,235,255,${f * 0.8})`;
     ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.stroke();
+    ctx.arc(pts[i].x, pts[i].y, 1 + f * 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Name it once, a third of the way back, where it is still bright.
+  const k = Math.floor(pts.length * 0.62);
+  const tip = pts[pts.length - 1];
+  if (pts.length > 12 && Math.hypot(pts[k].x - tip.x, pts[k].y - tip.y) > 70) {
+    ctx.font = font(11, { bold: true, italic: true });
+    ctx.fillStyle = 'rgba(243,231,200,0.8)';
+    ctx.shadowColor = 'rgba(0,0,0,0.9)';
+    ctx.shadowBlur = 4;
+    ctx.fillText('DRIFT TRAIL', pts[k].x + 10, pts[k].y + 4);
   }
   ctx.restore();
 }

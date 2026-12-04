@@ -393,12 +393,26 @@ function drawFlashes(ctx, expedition, camera) {
   }
 }
 
-function ringLabelPoint(cx, cy, r) {
-  for (const deg of [-58, -122, -32, -148, 58, 122, 0, 180, -90, 90]) {
+// Screen rectangles the chart's ring labels must keep clear of this frame: the discovery
+// callout, the route's cost tag and the labels already placed.
+let labelBlocks = [];
+
+function overlapsBlock(x0, y0, x1, y1) {
+  return labelBlocks.some((b) => x0 < b.x1 && x1 > b.x0 && y0 < b.y1 && y1 > b.y0);
+}
+
+/** A point on a ring, inside the open chart, where a label `w` wide fits without covering anything. */
+function ringLabelPoint(cx, cy, r, w = 200, dy = 0) {
+  for (let deg = -60; deg < 300; deg += 15) {
     const a = (deg * Math.PI) / 180;
     const x = cx + Math.cos(a) * r;
     const y = cy + Math.sin(a) * r;
-    if (x > 330 && x < 960 && y > 90 && y < 740) return { x, y };
+    const x0 = x - w / 2;
+    const y0 = y + dy - 10;
+    if (x0 < 316 || x0 + w > 966 || y0 < 72 || y0 + 20 > 764) continue;
+    if (overlapsBlock(x0, y0, x0 + w, y0 + 20)) continue;
+    labelBlocks.push({ x0, y0, x1: x0 + w, y1: y0 + 20 });
+    return { x, y };
   }
   return null;
 }
@@ -418,11 +432,11 @@ function drawRangeRings(ctx, expedition, camera) {
     ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
     ctx.stroke();
     ctx.setLineDash([]);
-    const lp = ringLabelPoint(p.x, p.y, r);
+    const text = `${DRIVE_MODES[mode].label} RANGE ${Math.round(rangeFor(ledger, mode))}  ·  ${Math.round(ledger.fuel)} FUEL`;
+    ctx.font = font(12, { bold: true });
+    const w = ctx.measureText(text).width + 10;
+    const lp = ringLabelPoint(p.x, p.y, r, w);
     if (lp) {
-      const text = `${DRIVE_MODES[mode].label} RANGE ${Math.round(rangeFor(ledger, mode))}`;
-      ctx.font = font(12, { bold: true });
-      const w = ctx.measureText(text).width + 10;
       ctx.fillStyle = 'rgba(6,10,21,0.85)';
       ctx.fillRect(lp.x - w / 2, lp.y - 9, w, 18);
       ctx.fillStyle = color;
@@ -436,8 +450,36 @@ function drawRangeRings(ctx, expedition, camera) {
   ctx.restore();
 }
 
+/** Where the discovery callout sits on screen (in flight it leaves room for the leader line). */
+export function calloutBox(flight) {
+  const w = 430;
+  return { x: VIEW_W / 2 - w / 2 - (flight ? 20 : 0), y: 86, w, h: 128 };
+}
+
+/** The route's cost tag: its lines and where it sits, so ring labels can keep clear of it. */
+function routeTag(ctx, expedition, camera) {
+  const plan = expedition.plan?.[expedition.driveMode];
+  if (expedition.course || !plan) return null;
+  const color = plan.mode === 'burn' ? INK.burn : INK.drift;
+  const from = worldToScreen(camera, expedition.ship.x, expedition.ship.y);
+  const to = worldToScreen(camera, plan.aim.x, plan.aim.y);
+  const lines = [
+    { text: `${DRIVE_MODES[plan.mode].label}  ·  −${Math.round(plan.fuel)} FUEL  ·  ${plan.days.toFixed(1)} DAYS`, color },
+    { text: `ARRIVE DAY ${Math.floor(plan.arriveDay)}${plan.reachable ? '' : '  ·  NOT ENOUGH FUEL'}`, color: plan.reachable && !plan.late ? INK.cream : INK.warn },
+  ];
+  for (const hz of plan.hazards) lines.push({ text: `${hz.label}  −${Math.ceil(hz.hull)} HULL`, color: INK.warn });
+  ctx.save();
+  ctx.font = font(13, { bold: true, mono: true });
+  const w = Math.max(...lines.map((l) => ctx.measureText(l.text).width)) + 18;
+  ctx.restore();
+  const h = lines.length * 18 + 10;
+  const tx = Math.max(310, Math.min(970 - w, (from.x + to.x) / 2 - w / 2));
+  const ty = Math.max(70, Math.min(740 - h, (from.y + to.y) / 2 - h - 12));
+  return { lines, color, x: tx, y: ty, w, h };
+}
+
 /** The priced route: line to the intercept point, a cost tag and the arrival marker. */
-function drawRoute(ctx, expedition, camera) {
+function drawRoute(ctx, expedition, camera, tag) {
   const course = expedition.course;
   const plan = course ? course.plan : expedition.plan?.[expedition.driveMode];
   if (!plan) return;
@@ -475,31 +517,20 @@ function drawRoute(ctx, expedition, camera) {
   ctx.moveTo(to.x, to.y - 14);
   ctx.lineTo(to.x, to.y + 14);
   ctx.stroke();
-  if (course) {
+  if (course || !tag) {
     ctx.restore();
     return;
   }
   // Cost tag at the middle of the line.
-  const mx = (from.x + to.x) / 2;
-  const my = (from.y + to.y) / 2;
-  const lines = [
-    { text: `${DRIVE_MODES[plan.mode].label}  ·  −${Math.round(plan.fuel)} FUEL  ·  ${plan.days.toFixed(1)} DAYS`, color },
-    { text: `ARRIVE DAY ${Math.floor(plan.arriveDay)}${plan.reachable ? '' : '  ·  NOT ENOUGH FUEL'}`, color: plan.reachable && !plan.late ? INK.cream : INK.warn },
-  ];
-  for (const hz of plan.hazards) lines.push({ text: `${hz.label}  −${Math.ceil(hz.hull)} HULL`, color: INK.warn });
   ctx.font = font(13, { bold: true, mono: true });
-  const w = Math.max(...lines.map((l) => ctx.measureText(l.text).width)) + 18;
-  const h = lines.length * 18 + 10;
-  const tx = Math.max(310, Math.min(970 - w, mx - w / 2));
-  const ty = Math.max(70, Math.min(740 - h, my - h - 12));
   ctx.fillStyle = 'rgba(6,10,21,0.9)';
-  ctx.fillRect(tx, ty, w, h);
-  ctx.strokeStyle = color;
+  ctx.fillRect(tag.x, tag.y, tag.w, tag.h);
+  ctx.strokeStyle = tag.color;
   ctx.lineWidth = 1.5;
-  ctx.strokeRect(tx + 0.5, ty + 0.5, w - 1, h - 1);
-  lines.forEach((l, i) => {
+  ctx.strokeRect(tag.x + 0.5, tag.y + 0.5, tag.w - 1, tag.h - 1);
+  tag.lines.forEach((l, i) => {
     ctx.fillStyle = l.color;
-    ctx.fillText(l.text, tx + 9, ty + 20 + i * 18);
+    ctx.fillText(l.text, tag.x + 9, tag.y + 20 + i * 18);
   });
   ctx.restore();
 }
@@ -529,11 +560,11 @@ function drawPulses(ctx, expedition, camera) {
     ctx.arc(p.x, p.y, Math.min(r, pulse.deepR * camera.zoom), 0, Math.PI * 2);
     ctx.stroke();
     // Name the wave where it can be read: on the ring, toward the open middle of the chart.
-    const lp = ringLabelPoint(p.x, p.y, r);
-    if (lp && fade > 0.3 && r > 60) {
-      ctx.font = font(12, { bold: true });
-      const text = `SCAN PULSE  ·  ${pulse.found} READ  ·  ${pulse.charted} NEWLY CHARTED`;
-      const w = ctx.measureText(text).width + 12;
+    ctx.font = font(12, { bold: true });
+    const text = `SCAN PULSE  ·  ${pulse.found} READ  ·  ${pulse.charted} NEWLY CHARTED`;
+    const w = ctx.measureText(text).width + 12;
+    const lp = fade > 0.3 && r > 60 ? ringLabelPoint(p.x, p.y, r, w, 21) : null;
+    if (lp) {
       ctx.fillStyle = `rgba(6,20,24,${0.85 * fade})`;
       ctx.fillRect(lp.x - w / 2, lp.y + 12, w, 18);
       ctx.fillStyle = `rgba(95,240,210,${fade})`;
@@ -553,11 +584,19 @@ export function drawFlightChart(ctx, expedition, camera, time) {
   drawVeil(ctx, camera, sector, expedition.veilOpen, time);
   drawHazards(ctx, camera, sector, time);
   drawOrbits(ctx, camera, sector);
+  // Ring labels must not hide under the callout or the route's price.
+  const tag = routeTag(ctx, expedition, camera);
+  labelBlocks = [];
+  if (expedition.callout && expedition.mode === 'flight') {
+    const c = calloutBox(true);
+    labelBlocks.push({ x0: c.x, y0: c.y, x1: c.x + c.w, y1: c.y + c.h });
+  }
+  if (tag) labelBlocks.push({ x0: tag.x, y0: tag.y, x1: tag.x + tag.w, y1: tag.y + tag.h });
   drawRangeRings(ctx, expedition, camera);
   drawPulses(ctx, expedition, camera);
   drawBodies(ctx, expedition, camera, time, true);
   drawFlashes(ctx, expedition, camera);
-  drawRoute(ctx, expedition, camera);
+  drawRoute(ctx, expedition, camera, tag);
   const toScreen = (x, y) => worldToScreen(camera, x, y);
   drawTrail(ctx, ship.trail, toScreen);
   const p = toScreen(ship.x, ship.y);

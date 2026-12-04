@@ -244,6 +244,7 @@ function deepScan(expedition, body) {
   body.charted = true;
   const discovery = body.discoveryId ? discoveryById(body.discoveryId) : null;
   const firstTime = !body.scanned;
+  const knownBefore = Boolean(discovery && expedition.found.some((f) => f.id === discovery.id));
   body.scanned = true;
   if (firstTime && body.kind !== 'station') {
     earnCredits(expedition.ledger, 8, `Scan of ${body.name}`);
@@ -254,8 +255,11 @@ function deepScan(expedition, body) {
   } else if (discovery && discovery.where === 'surface' && !body.surfaceDone && firstTime) {
     writeLog(expedition.log, expedition.ledger.day, `Surface signal on ${body.name}: land the rover to reach it.`, 'info');
   }
-  if (firstTime || discovery) {
-    const shown = discovery && (discovery.where === 'orbit' || expedition.found.some((f) => f.id === discovery.id)) ? discovery : null;
+  // The readout shows news: a first reading or a find. Re-reading an old find changes nothing.
+  // A plain reading from the same pulse does not push a fresh find off the panel.
+  const shown = discovery && (discovery.where === 'orbit' || expedition.found.some((f) => f.id === discovery.id)) ? discovery : null;
+  const findOnPanel = expedition.readout?.discovery && expedition.readout.t < 3;
+  if ((firstTime || (discovery && !knownBefore)) && (shown || discovery || !findOnPanel)) {
     expedition.readout = { ...readBody(body, shown), bodyId: body.id, t: 0, signal: Boolean(discovery && !shown) };
   }
 }

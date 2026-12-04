@@ -8,6 +8,7 @@ import { drawSectorPlate, VIEW_W, VIEW_H } from './star-chart.js';
 import { drawLogPanel, drawControlsStrip } from './hud.js';
 import { wondersFound, chartedCount } from './expedition.js';
 import { drawShip } from './ship-painter.js';
+import { drawBody } from './planet-painter.js';
 
 export const HOW_TO_PLAY = [
   ['PLOT', 'Click any world, station or point of the chart. The route planner prices the trip before you commit: fuel, days and hull lost to hazards on the line.'],
@@ -129,16 +130,37 @@ export function drawCodex(ctx, expedition) {
     ctx.fillStyle = INK.goldDim;
     ctx.fillText(`#${String(i + 1).padStart(2, '0')}`, x + cw - 10, y + 16);
     ctx.textAlign = 'left';
+    // The host world's portrait in the card's corner (a dashed blank while still uncharted).
+    const px = x + cw - 32;
+    const py = y + ch - 32;
+    const host = f ? expedition.sector.bodies.find((b) => b.id === f.bodyId) : null;
+    if (host) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x + cw - 72, y + 44, 70, ch - 46);
+      ctx.clip();
+      const stellar = host.kind === 'star' || host.kind === 'pulsar';
+      drawBody(ctx, host, px, py, stellar ? 10 : host.look?.rings ? 13 : 18, expedition.time);
+      ctx.restore();
+    } else {
+      ctx.strokeStyle = 'rgba(243,231,200,0.18)';
+      ctx.setLineDash([3, 4]);
+      ctx.beginPath();
+      ctx.arc(px, py, 16, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     if (f) {
       ctx.font = font(15, { bold: true, italic: true });
       ctx.fillStyle = INK.cream;
       ctx.fillText(d.name, x + 10, y + 36);
       ctx.font = font(11, { bold: true });
       ctx.fillStyle = INK.good;
-      wrapText(ctx, d.effectText, cw - 20).slice(0, 2).forEach((l, k) => ctx.fillText(l, x + 10, y + 54 + k * 14));
+      wrapText(ctx, d.effectText, cw - 76).slice(0, 3).forEach((l, k) => ctx.fillText(l, x + 10, y + 54 + k * 14));
       ctx.font = font(11, { italic: true });
       ctx.fillStyle = INK.creamDim;
-      ctx.fillText(`Day ${Math.floor(f.day)} · +${d.value}₡`, x + 10, y + ch - 10);
+      const where = host && host.name !== d.name && host.name.length < 14 ? ` · ${host.name}` : '';
+      ctx.fillText(`Day ${Math.floor(f.day)}${where} · +${d.value}₡`, x + 10, y + ch - 10);
     } else {
       ctx.font = font(15, { bold: true });
       ctx.fillStyle = 'rgba(243,231,200,0.35)';

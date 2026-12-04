@@ -29,8 +29,11 @@ async function waitFor(fn, ms, what) {
 export async function launch({ width = 1280, height = 800, port = 8139, debugPort = 9339 } = {}) {
   const server = spawn(process.execPath, ['serve.ts', '--port', String(port)], { cwd: root, stdio: 'ignore' });
   const profile = mkdtempSync(join(tmpdir(), 'atlas-chrome-'));
+  // The game is canvas 2D only, so Chrome's CPU raster draws it; ATLAS_GPU=swiftshader asks for
+  // the emulated GPU instead (much slower on a busy machine, the same picture).
+  const raster = process.env.ATLAS_GPU === 'swiftshader' ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--disable-gpu'];
   const chrome = spawn(CHROME, [
-    '--headless=new', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-first-run', '--no-default-browser-check',
+    '--headless=new', ...raster, '--no-first-run', '--no-default-browser-check',
     '--hide-scrollbars', '--mute-audio', `--remote-debugging-port=${debugPort}`, `--user-data-dir=${profile}`, `--window-size=${width},${height}`, 'about:blank',
   ], { stdio: 'ignore' });
   await waitFor(() => fetch(`http://127.0.0.1:${port}/index.html`).then((r) => r.ok), 10000, 'game server');

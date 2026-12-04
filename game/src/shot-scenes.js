@@ -99,7 +99,7 @@ function surfaceScene(seed, options) {
   const captain = createCaptain();
   playToDiscovery(expedition, captain, 3, 1, options.find, 'surface');
   // Roll on past the find so the site shows behind the rover, as the callout settles.
-  hold(expedition, { ...IDLE, thrust: true }, 0.4);
+  hold(expedition, { ...IDLE, thrust: true }, 1.1);
   return { screen: 'flight', overlay: null, expedition, camera: createCamera(0, 0, 1), time: expedition.time };
 }
 
