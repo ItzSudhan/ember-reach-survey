@@ -294,8 +294,10 @@ function drawHazards(ctx, camera, sector, time, names) {
     const under = p.y + r + 18;
     const inOpen = (y) => y - 12 >= OPEN_CHART.y0 && y + 3 <= OPEN_CHART.y1;
     const rows = [top, under, p.y - r + 22].filter(inOpen);
-    const ly = rows.find((y) => !hitsAny(names, lx - w / 2, y - 12, lx + w / 2, y + 3)) ?? rows[0] ?? (top - 12 < OPEN_CHART.y0 && under < OPEN_CHART.y1 ? under : top);
-    if (Math.abs(lx - p.x) < r + w / 2) {
+    // Never under the callout or another label (a fragment peeking out reads as a fault).
+    const clear = rows.filter((y) => !hitsAny(labelBlocks, lx - w / 2, y - 12, lx + w / 2, y + 3));
+    const ly = clear.find((y) => !hitsAny(names, lx - w / 2, y - 12, lx + w / 2, y + 3)) ?? clear[0];
+    if (ly !== undefined && Math.abs(lx - p.x) < r + w / 2) {
       ctx.fillText(text, lx, ly);
       labelBlocks.push({ x0: lx - w / 2, y0: ly - 12, x1: lx + w / 2, y1: ly + 3 });
     }
@@ -538,7 +540,8 @@ function ringLabelPoint(cx, cy, r, w = 200, dy = 0, keepOff = []) {
     const y = cy + Math.sin(a) * r;
     const x0 = x - w / 2;
     const y0 = y + dy - 10;
-    if (x0 < 316 || x0 + w > 966 || y0 < 72 || y0 + 20 > 764) continue;
+    // In the open chart, above the context prompt.
+    if (x0 < 316 || x0 + w > 966 || y0 < 72 || y0 + 20 > 730) continue;
     if (overlapsBlock(x0, y0, x0 + w, y0 + 20) || hitsAny(keepOff, x0, y0, x0 + w, y0 + 20)) continue;
     labelBlocks.push({ x0, y0, x1: x0 + w, y1: y0 + 20 });
     return { x, y };
