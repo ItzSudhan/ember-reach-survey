@@ -9,7 +9,7 @@ import { VIEW_W, VIEW_H } from './chart-camera.js';
 import { drawLogPanel, drawControlsStrip } from './hud.js';
 import { wondersFound, chartedCount } from './expedition.js';
 import { drawShip } from './ship-painter.js';
-import { drawBody } from './planet-painter.js';
+import { drawBody, hexAlpha } from './planet-painter.js';
 
 export const HOW_TO_PLAY = [
   ['PLOT', 'Point at a world to see its fuel price; click it (or a station, a point, an edge chevron, a star on the sector chart M). The planner prices the trip before you commit: fuel, days, hull lost to hazards, and whether you could still get home.'],
@@ -107,6 +107,26 @@ function regionOf(d) {
   return TIER_BANDS[d.tier].name;
 }
 
+// How a rumour names the kind of body a find is carried by.
+const HOST_WORDS = {
+  comet: 'a comet', derelict: 'a derelict', ice: 'an ice world', gas: 'a gas giant', rocky: 'a rocky world',
+  ocean: 'an ocean world', hot: 'a scorched world', buoy: 'a drifting buoy', eddy: 'a time eddy', spindle: 'a crystal spindle',
+  rogue: 'a starless rogue', pulsar: 'a pulsar', engine: 'a vast machine', orrery: 'a vast machine',
+};
+
+/** What an uncharted find would pay, in a word or two, from its effect. */
+function rumouredPay(d) {
+  const e = d.effect;
+  if (e.maxFuel) return 'A BIGGER TANK';
+  if (e.unlockVeil) return 'A WAY THROUGH THE VEIL';
+  if (e.reveal) return e.hull ? 'HULL AND A STAR MAP' : e.reveal > 20 ? 'THE WHOLE MAP' : 'A STAR MAP';
+  if (e.fuel) return 'FUEL';
+  if (e.hull) return 'HULL PLATING';
+  if (e.scanRange) return 'A LONGER SCAN';
+  if (e.days) return 'DAYS BACK';
+  return `${d.value}₡ OF DATA`;
+}
+
 /** The codex: all 24 discoveries, found ones in full, the rest as rumours with a hint. */
 export function drawCodex(ctx, expedition) {
   dim(ctx, 0.88);
@@ -181,12 +201,16 @@ export function drawCodex(ctx, expedition) {
       ctx.font = font(11, { italic: true });
       ctx.fillStyle = 'rgba(243,231,200,0.5)';
       ctx.fillText(`Rumoured in ${regionOf(d).toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase())}`, x + 10, y + 60);
-      ctx.fillText(d.where === 'surface' ? 'Needs a rover landing' : 'Orbital deep scan', x + 10, y + 76);
+      // What the rumour says to look for, and what the find would pay: enough to plan by.
+      ctx.fillText(`${d.where === 'surface' ? 'Land on' : 'Scan'} ${HOST_WORDS[d.host] ?? d.host}`, x + 10, y + 76);
+      ctx.font = font(11, { bold: true });
+      ctx.fillStyle = hexAlpha(INK.good, 0.6);
+      ctx.fillText(`PAYS ${rumouredPay(d)}`, x + 10, y + ch - 10);
     }
     ctx.restore();
   });
   drawLogPanel(ctx, expedition.log, 980, 86, 286, 670);
-  drawControlsStrip(ctx, 'C or ESC return to the chart  ·  found discoveries show their effect, the rest where they are rumoured');
+  drawControlsStrip(ctx, 'C or ESC return to the chart  ·  found discoveries show their effect; the rest, where to look and what they would pay');
 }
 
 /** The whole sector at once, with a legend. */
