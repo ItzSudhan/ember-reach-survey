@@ -6,7 +6,7 @@ import { drawSectorPlate, worldToScreen, calloutBox, VIEW_W, VIEW_H } from './st
 import { INK, font, drawPanel, wrapText, drawGauge } from './palette.js';
 import { RARITY, discoveryById, DISCOVERY_COUNT, CONTRACT_WONDERS } from './discovery-table.js';
 import { DRIVE_MODES, homeLegAfter } from './route-planner.js';
-import { wondersFound, routeHome, rumourPrice } from './expedition.js';
+import { wondersFound, routeHome, rumourPrice, tankPrice, TANK_STEP } from './expedition.js';
 import { scanRanges } from './scanner.js';
 import { drawBody } from './planet-painter.js';
 
@@ -352,19 +352,30 @@ function drawPrompt(ctx, expedition) {
   if (!prompt) return;
   ctx.save();
   // Docked, a second line offers a rumour: credits for knowing where a wonder lies.
+  // Docked, a second line offers what credits buy besides fuel: a rumour, a bigger tank.
   if (expedition.docked && !expedition.hazardNow) {
-    const price = rumourPrice(expedition);
-    const afford = expedition.ledger.credits >= price;
-    const offer = `[B] BUY A RUMOUR ${price}₡: AN ECHO TOWARD THE NEAREST UNREAD WONDER`;
+    const credits = expedition.ledger.credits;
+    const rumour = rumourPrice(expedition);
+    const tank = tankPrice(expedition);
+    const offers = [{ text: `[B] RUMOUR OF A WONDER ${rumour}₡`, ok: credits >= rumour }];
+    if (tank !== null) offers.push({ text: `[U] TANK +${TANK_STEP} ${tank}₡`, ok: credits >= tank });
     ctx.font = font(12, { bold: true });
-    const ow = ctx.measureText(offer).width + 20;
+    const gap = '   ·   ';
+    const ow = ctx.measureText(offers.map((o) => o.text).join(gap)).width + 20;
     const oy = LAYOUT.strip - 62;
     ctx.fillStyle = 'rgba(6,10,21,0.85)';
     ctx.fillRect(VIEW_W / 2 - ow / 2, oy, ow, 20);
-    ctx.fillStyle = afford ? INK.scan : 'rgba(95,240,210,0.45)';
-    ctx.textAlign = 'center';
-    ctx.fillText(offer, VIEW_W / 2, oy + 14);
-    ctx.textAlign = 'left';
+    let ox = VIEW_W / 2 - ow / 2 + 10;
+    offers.forEach((o, i) => {
+      if (i) {
+        ctx.fillStyle = INK.goldDim;
+        ctx.fillText(gap, ox, oy + 14);
+        ox += ctx.measureText(gap).width;
+      }
+      ctx.fillStyle = o.ok ? INK.scan : 'rgba(95,240,210,0.45)';
+      ctx.fillText(o.text, ox, oy + 14);
+      ox += ctx.measureText(o.text).width;
+    });
   }
   ctx.font = font(15, { bold: true });
   const w = ctx.measureText(prompt.text).width + 30;

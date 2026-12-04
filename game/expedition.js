@@ -40,6 +40,7 @@ export function createExpedition(seed) {
     readout: null,
     echoes: [],
     rumours: 0,
+    tankFits: 0,
     hold: null, // station-keeping: { bodyId, dx, dy } while the LARK rides beside a world
     callout: null,
     calloutQueue: [],
@@ -180,6 +181,38 @@ export function buyRumour(expedition) {
   if (expedition.echoes.length > MAX_ECHOES) expedition.echoes.shift();
   writeLog(expedition.log, ledger.day, `Rumour bought at ${station.name} for ${price}₡: a wonder ~${Math.round(echo.dist / 50) * 50} out to the ${echo.bearing}.`, 'info');
   expedition.events.push({ type: 'echo', strong: true });
+  return true;
+}
+
+// A bigger tank, fitted at a station: credits turned into range for the rest of the survey.
+export const TANK_STEP = 20;
+export const TANK_MAX_FITS = 4;
+
+/** The next tank fitting's price, or null when the LARK has taken all it can. */
+export function tankPrice(expedition) {
+  return expedition.tankFits >= TANK_MAX_FITS ? null : 150 + 75 * expedition.tankFits;
+}
+
+/** Fits a bigger tank at a docked station (it comes filled). Returns true when fitted. */
+export function fitTank(expedition) {
+  const station = expedition.docked;
+  if (!station || expedition.mode !== 'flight') return false;
+  const { ledger } = expedition;
+  const price = tankPrice(expedition);
+  if (price === null) {
+    writeLog(expedition.log, ledger.day, 'The LARK carries all the tank she can.', 'info');
+    return false;
+  }
+  if (!spendCredits(ledger, price, `Tank at ${station.name}`)) {
+    writeLog(expedition.log, ledger.day, `A bigger tank costs ${price}₡ at ${station.name}; we hold ${Math.floor(ledger.credits)}₡.`, 'warn');
+    return false;
+  }
+  expedition.tankFits += 1;
+  raiseTank(ledger, TANK_STEP);
+  addFuel(ledger, TANK_STEP, `Tank at ${station.name}`);
+  passDays(ledger, 0.5, `Tank fitted at ${station.name}`);
+  writeLog(expedition.log, ledger.day, `Tank fitted at ${station.name} for ${price}₡: ${Math.round(ledger.maxFuel)} fuel now fills her.`, 'fuel');
+  expedition.events.push({ type: 'refuel' });
   return true;
 }
 

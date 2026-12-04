@@ -17,8 +17,9 @@ try {
   await page.key('Enter');
   await chrome.sleep(400);
   assert.ok((await page.evaluate('document.title')).includes('Atlas'), 'page title');
-  // Docked at home: ask for a rumour (40 credits is not enough for one; the log says so).
+  // Docked at home: ask for a rumour and a bigger tank (40 credits buys neither; the log says so).
   await page.key('KeyB');
+  await page.key('KeyU');
   step('cast off');
   // Point at the chart (the hover prices what is under the pointer), then click the planet
   // nearest the middle of the chart to plot a course, and engage.

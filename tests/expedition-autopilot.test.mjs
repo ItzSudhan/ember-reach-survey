@@ -2,7 +2,7 @@
 // Checks the sector, the fuel and day accounting, discoveries and their effects, and that
 // every run reaches a scored ending. Run: node tests/expedition-autopilot.test.mjs
 import assert from 'node:assert/strict';
-import { createExpedition, selectTarget, engage, scan, stepExpedition, applyDiscovery, wondersFound, buyRumour, rumourPrice } from '../game/expedition.js';
+import { createExpedition, selectTarget, engage, scan, stepExpedition, applyDiscovery, wondersFound, buyRumour, rumourPrice, fitTank, tankPrice } from '../game/expedition.js';
 import { listenForEcho, ECHO_SPREAD } from '../game/scanner.js';
 import { createCaptain, runCaptain } from '../game/autopilot-captain.js';
 import { DISCOVERIES, discoveryById } from '../game/discovery-table.js';
@@ -190,6 +190,15 @@ for (const seed of [1, 2, 3, 7, 42, 'reach']) {
   e.docked = null;
   e.ledger.credits = 500;
   check(!buyRumour(e), 'rumours are sold only at a station');
+  // A bigger tank: credits for range, dearer each fitting, four at most.
+  const t = createExpedition(12);
+  t.ledger.credits = 2000;
+  const range = rangeFor(t.ledger, 'drift');
+  check(tankPrice(t) === 150 && fitTank(t), 'a tank is fitted at home for 150');
+  check(t.ledger.maxFuel === 120 && t.ledger.fuel === 120 && rangeFor(t.ledger, 'drift') > range, 'it comes full and widens the range ring');
+  check(t.ledger.credits === 1850 && tankPrice(t) === 225, 'paid, and the next costs more');
+  for (let i = 0; i < 5; i++) fitTank(t);
+  check(t.tankFits === 4 && tankPrice(t) === null && t.ledger.maxFuel === 180, 'four fittings at most');
 }
 
 // 3c. The planner prices the leg home from the end of a course against the tank left there.
