@@ -217,6 +217,24 @@ export function drawSectorPlate(ctx, expedition, rect, time, { detail = false, r
   }
   if (!expedition.ending) {
     const sp = P(ship.x, ship.y);
+    // The course plotted or flown right now, dashed in its drive's colour to a ringed end.
+    const plan = expedition.course?.plan ?? expedition.plan?.[expedition.driveMode];
+    const aim = plan?.aim;
+    if (aim) {
+      const ap = P(aim.x, aim.y);
+      const color = plan.mode === 'burn' ? INK.burn : INK.drift;
+      ctx.strokeStyle = hexAlpha(color, 0.95);
+      ctx.lineWidth = detail ? 2 : 1.2;
+      ctx.setLineDash(detail ? [6, 4] : [3, 2]);
+      ctx.beginPath();
+      ctx.moveTo(sp.x, sp.y);
+      ctx.lineTo(ap.x, ap.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      ctx.arc(ap.x, ap.y, detail ? 7 : 3.5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.strokeStyle = hexAlpha(INK.burn, 0.7);
     ctx.setLineDash([3, 3]);
     ctx.beginPath();
