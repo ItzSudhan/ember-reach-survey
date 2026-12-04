@@ -20,7 +20,10 @@ try {
   // Docked at home: ask for a rumour (40 credits is not enough for one; the log says so).
   await page.key('KeyB');
   step('cast off');
-  // Click the planet nearest the middle of the chart to plot a course, then engage.
+  // Point at the chart (the hover prices what is under the pointer), then click the planet
+  // nearest the middle of the chart to plot a course, and engage.
+  await page.move(640, 300);
+  await chrome.sleep(200);
   await page.click(640, 300);
   await chrome.sleep(300);
   await page.key('KeyF');

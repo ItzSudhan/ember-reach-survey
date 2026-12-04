@@ -10,6 +10,7 @@ import { createInput } from './input.js';
 import { createSoundBoard } from './sound-board.js';
 import { buildShotScene } from './shot-scenes.js';
 import { INK, font } from './palette.js';
+import { planRoute } from './route-planner.js';
 
 const canvas = document.getElementById('atlas');
 const ctx = canvas.getContext('2d');
@@ -61,23 +62,67 @@ const HUD_RECTS = [
   { x: 0, y: LAYOUT.strip, w: VIEW_W, h: VIEW_H - LAYOUT.strip },
 ];
 
-function clickChart(click) {
+const overHud = (pt) => HUD_RECTS.some((r) => pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h);
+
+/** The body a screen point picks on the flight chart: an edge chevron's, or the nearest drawn within 16 px. */
+function bodyAt(pt) {
   const exp = game.expedition;
-  if (click.button === 2) return clearTarget(exp);
-  if (HUD_RECTS.some((r) => click.x >= r.x && click.x <= r.x + r.w && click.y >= r.y && click.y <= r.y + r.h)) return;
   // A chevron at the chart's edge stands for a star or station beyond it.
-  const marker = edgeMarkerHits().find((m) => Math.hypot(m.x - click.x, m.y - click.y) < 22);
-  if (marker) return selectTarget(exp, { body: marker.body });
+  const marker = edgeMarkerHits().find((m) => Math.hypot(m.x - pt.x, m.y - pt.y) < 22);
+  if (marker) return { body: marker.body, marker };
   let best = null;
   for (const b of exp.sector.bodies) {
     const stellar = b.kind === 'star' || b.kind === 'pulsar';
     if (!b.charted && !stellar) continue;
     const p = worldToScreen(game.camera, b.x, b.y);
-    const d = Math.hypot(p.x - click.x, p.y - click.y) - bodyScreenRadius(b, game.camera.zoom);
-    if (d < 16 && (!best || d < best.d)) best = { b, d };
+    const d = Math.hypot(p.x - pt.x, p.y - pt.y) - bodyScreenRadius(b, game.camera.zoom);
+    if (d < 16 && (!best || d < best.d)) best = { body: b, d };
   }
-  if (best) selectTarget(exp, { body: best.b });
+  return best;
+}
+
+function clickChart(click) {
+  const exp = game.expedition;
+  if (click.button === 2) return clearTarget(exp);
+  if (overHud(click)) return;
+  const hit = bodyAt(click);
+  if (hit) selectTarget(exp, { body: hit.body });
   else selectTarget(exp, screenToWorld(game.camera, click.x, click.y));
+}
+
+/**
+ * Under the pointer, before any click: a ring on the world and what a trip there would cost in
+ * each drive, so fuel is weighed by just looking around the chart.
+ */
+function drawHover(exp) {
+  const m = input.mouse;
+  if (exp.course || overHud(m)) return;
+  const hit = bodyAt(m);
+  if (!hit || hit.body === exp.target?.body || exp.docked === hit.body) return;
+  const b = hit.body;
+  const p = hit.marker ?? worldToScreen(game.camera, b.x, b.y);
+  const r = hit.marker ? 16 : bodyScreenRadius(b, game.camera.zoom) + 10;
+  const burn = planRoute(exp, { body: b }, 'burn');
+  const drift = planRoute(exp, { body: b }, 'drift');
+  ctx.save();
+  ctx.strokeStyle = INK.gold;
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([5, 4]);
+  ctx.lineDashOffset = -game.time * 20;
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  const text = `BURN −${Math.round(burn.fuel)}  ·  DRIFT −${Math.round(drift.fuel)} FUEL`;
+  ctx.font = font(12, { bold: true, mono: true });
+  const w = ctx.measureText(text).width + 14;
+  const x = Math.max(316, Math.min(966 - w, m.x + 14));
+  const y = Math.max(76, Math.min(700, m.y + 18));
+  ctx.fillStyle = 'rgba(6,10,21,0.88)';
+  ctx.fillRect(x, y, w, 20);
+  ctx.fillStyle = drift.reachable ? INK.cream : INK.warn;
+  ctx.fillText(text, x + 7, y + 14);
+  ctx.restore();
 }
 
 function handleInput() {
@@ -246,6 +291,7 @@ function draw() {
     drawFlightChart(ctx, exp, game.camera, game.time, { markers: true });
     ctx.restore();
     if (game.strain > 0) drawStrainGlow(game.strain, game.time);
+    if (!game.frozen && !game.overlay) drawHover(exp);
     drawFlightHud(ctx, exp, game.camera, game.time);
   }
   if (game.screen !== 'title') {

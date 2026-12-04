@@ -103,6 +103,9 @@ export async function launch({ width = 1280, height = 800, port = 8139, debugPor
         if (holdMs) await sleep(holdMs);
         await send('Input.dispatchKeyEvent', { type: 'keyUp', code, key, windowsVirtualKeyCode: KEYCODES[code] ?? 0 });
       },
+      async move(x, y) {
+        await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+      },
       async click(x, y, button = 'left') {
         await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button, clickCount: 1 });
         await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button, clickCount: 1 });
