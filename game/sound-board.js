@@ -92,6 +92,12 @@ export function createSoundBoard() {
         tone(1180, 0.32, 0.5, 'sine', 0.03);
         if (event.strong) tone(1570, 0.6, 0.6, 'sine', 0.03);
         break;
+      case 'lead':
+        // A find's lead: the same ping as a wonder's echo, after the find's own chord has rung.
+        tone(1180, 0.9, 0.35, 'sine', 0.06);
+        tone(1180, 1.22, 0.5, 'sine', 0.025);
+        tone(1570, 1.5, 0.6, 'sine', 0.03);
+        break;
       case 'engage':
         tone(event.mode === 'burn' ? 90 : 140, 0, 0.6, 'sawtooth', 0.06, event.mode === 'burn' ? 220 : 180);
         break;

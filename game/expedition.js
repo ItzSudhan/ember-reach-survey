@@ -341,6 +341,7 @@ export function applyDiscovery(expedition, body, discovery, x, y) {
       echo.lead = true;
       rememberEcho(expedition, echo);
       gain.lead = true;
+      expedition.events.push({ type: 'lead' });
       writeLog(log, ledger.day, `Its data point to another wonder ~${Math.round(echo.dist / 50) * 50} out to the ${echo.bearing}.`, 'info');
     } else {
       const unread = expedition.sector.bodies.some((b) => b.discoveryId && !b.scanned && b !== body && isWonder(discoveryById(b.discoveryId)) && !expedition.found.some((f) => f.id === b.discoveryId));
