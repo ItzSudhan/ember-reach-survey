@@ -346,7 +346,7 @@ export function applyDiscovery(expedition, body, discovery, x, y) {
     if (echo) {
       echo.lead = true;
       rememberEcho(expedition, echo);
-      gain.lead = { dist: Math.round(echo.dist / 50) * 50, bearing: echo.bearing };
+      gain.lead = { dist: Math.round(echo.dist / 50) * 50, bearing: echo.bearing, hostId: echo.hostId };
       expedition.events.push({ type: 'lead' });
       writeLog(log, ledger.day, `Its data point to another wonder ~${gain.lead.dist} out to the ${echo.bearing}.`, 'info');
     } else {

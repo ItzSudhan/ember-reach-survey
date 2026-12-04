@@ -120,6 +120,16 @@ const HOST_WORDS = {
   rogue: 'a starless rogue', pulsar: 'a pulsar', engine: 'a vast machine', orrery: 'a vast machine',
 };
 
+/** How many leads the survey's finds gave, and how many of their wonders it went on to find. */
+function leadsRunDown(expedition) {
+  const leads = expedition.found.map((f) => f.gain.lead).filter(Boolean);
+  const followed = leads.filter((lead) => {
+    const host = expedition.sector.bodies.find((b) => b.id === lead.hostId);
+    return host && expedition.found.some((f) => f.id === host.discoveryId);
+  });
+  return { given: leads.length, followed: followed.length };
+}
+
 /** What an uncharted find would pay, in a word or two, from its effect. */
 function rumouredPay(d) {
   const e = d.effect;
@@ -313,7 +323,9 @@ export function drawResults(ctx, expedition, time, { newBest = false, reveal = 1
   const jobs = expedition.jobsDone ? ` · ${expedition.jobsDone} job${expedition.jobsDone > 1 ? 's' : ''} done` : '';
   ctx.fillText(`Day ${Math.floor(end.day)} · ${Math.round(L.fuelBurned)} fuel burned · ${Math.round(L.hullLost)} hull lost${jobs}`, 40, 368);
   ctx.fillText(`Flown: ${Math.round(L.distance.burn)} on BURN, ${Math.round(L.distance.drift)} on DRIFT`, 40, 385);
+  const leads = leadsRunDown(expedition);
   if (end.keep < 1) ctx.fillText(`Only ${Math.round(end.keep * 100)}% of the find value reached home.`, 40, 402);
+  else if (leads.given) ctx.fillText(`Leads: ${leads.followed} of ${leads.given} run down to their wonder.`, 40, 402);
   ctx.restore();
   drawVoyageGraph(ctx, expedition, 40, 428, 360, 56);
 
