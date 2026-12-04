@@ -17,7 +17,7 @@ export const HOW_TO_PLAY = [
   ['SCAN', 'E sends a pulse. The wave charts what it touches; worlds inside the inner ring give up their hidden trait and their discovery. A plain world may hear an ECHO: a teal wedge where an unread find lies.'],
   ['DISCOVER', 'Finds change the next move: comet ice and gas skims refill the tank and widen the range ring, buoys and arks chart hidden worlds, the Veil Lens opens the nebula wall. The codex (C) tells where the rest lie and what each would pay.'],
   ['LAND', 'A ▼ SURFACE SIGNAL means the find is on the ground: orbit, press L, drive the rover onto the beacons, return to the pad and lift off.'],
-  ['SURVIVE', 'Dock at stations and spend credits: R refuels and repairs, U fits a bigger tank, B buys a rumour (an echo toward the nearest unread wonder), J takes a survey job (credits for reading a star it names). Ion storms, debris, star heat and the Veil eat hull. Fly by hand with W A S D.'],
+  ['SURVIVE', 'Dock at stations and spend credits: R refuels and repairs, U fits a bigger tank, B buys a rumour of a wonder, J takes a survey job (pay for reading a star). Ion storms, debris, star heat and the Veil eat hull. Fly by hand with W A S D.'],
   ['THE CONTRACT', 'Chart 6 wonders (rare or legendary) and dock at Beacon Hollow before Day 45 (G plots the way home), then press ENTER to file the survey. The clock runs in flight; P, M, C and H stop it while you think.'],
   ['THE SCORE', 'Finds pay by rarity; charted bodies, the contract, days to spare and fuel and hull brought home add to it. Lost or late, you keep only part of the finds. Grades run S to D.'],
 ];
@@ -27,17 +27,20 @@ function dim(ctx, alpha = 0.78) {
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
 }
 
+/** The how-to-play card at (x, y), `w` wide and at least `h` tall (taller if its text needs it). */
 function drawHowTo(ctx, x, y, w, h) {
-  drawPanel(ctx, x, y, w, h, 'HOW TO PLAY');
   ctx.save();
+  ctx.font = font(14);
+  const rows = HOW_TO_PLAY.map(([head, body]) => ({ head, lines: wrapText(ctx, body, w - 160) }));
+  const needed = 34 + rows.reduce((s, r) => s + Math.max(1, r.lines.length) * 18 + 12, 0) - 4;
+  drawPanel(ctx, x, y, w, Math.max(h, needed), 'HOW TO PLAY');
   let cy = y + 34;
-  for (const [head, body] of HOW_TO_PLAY) {
+  for (const { head, lines } of rows) {
     ctx.font = font(13, { bold: true });
     ctx.fillStyle = INK.gold;
     ctx.fillText(head, x + 18, cy);
     ctx.font = font(14);
     ctx.fillStyle = INK.cream;
-    const lines = wrapText(ctx, body, w - 160);
     lines.forEach((l, i) => ctx.fillText(l, x + 140, cy + i * 18));
     cy += Math.max(1, lines.length) * 18 + 12;
   }
