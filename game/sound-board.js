@@ -54,6 +54,12 @@ export function createSoundBoard() {
       case 'discovery':
         (RARITY_NOTES[event.rarity] ?? [660]).forEach((f, i) => tone(f, i * 0.11, 0.6 + i * 0.1, 'triangle', 0.1));
         break;
+      case 'echo':
+        // A sonar ping and its fainter return; a wonder's echo answers twice.
+        tone(1180, 0, 0.35, 'sine', 0.07);
+        tone(1180, 0.32, 0.5, 'sine', 0.03);
+        if (event.strong) tone(1570, 0.6, 0.6, 'sine', 0.03);
+        break;
       case 'engage':
         tone(event.mode === 'burn' ? 90 : 140, 0, 0.6, 'sawtooth', 0.06, event.mode === 'burn' ? 220 : 180);
         break;

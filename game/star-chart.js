@@ -643,8 +643,10 @@ function drawRoute(ctx, expedition, camera, tag) {
 function drawEchoes(ctx, expedition, camera, time) {
   for (const e of expedition.echoes) {
     const o = worldToScreen(camera, e.x, e.y);
-    const r0 = e.dist * 0.8 * camera.zoom;
-    const r1 = e.dist * 1.2 * camera.zoom;
+    // A new echo runs out from the world that heard it, then settles into its wedge.
+    const grow = 1 - (1 - Math.min(1, (expedition.time - (e.born ?? -9)) / 0.9)) ** 3;
+    const r0 = e.dist * 0.8 * camera.zoom * grow;
+    const r1 = e.dist * 1.2 * camera.zoom * grow;
     const a0 = e.angle - ECHO_SPREAD;
     const a1 = e.angle + ECHO_SPREAD;
     const ink = e.strong ? 1 : 0.65;

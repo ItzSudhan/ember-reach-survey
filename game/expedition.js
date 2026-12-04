@@ -279,8 +279,10 @@ function deepScan(expedition, body, pulse = null) {
     if (!discovery && pulse && !pulse.echoed) echo = listenForEcho(expedition, body, pulse);
     if (echo) {
       pulse.echoed = true;
+      echo.born = expedition.time;
       expedition.echoes.push(echo);
       if (expedition.echoes.length > MAX_ECHOES) expedition.echoes.shift();
+      expedition.events.push({ type: 'echo', strong: echo.strong });
       const strength = echo.strong ? 'a strong signal (a wonder)' : 'a faint signal';
       writeLog(expedition.log, expedition.ledger.day, `Echo at ${body.name}: ${strength} ~${Math.round(echo.dist / 10) * 10} out to the ${echo.bearing}.`, 'info');
     }
