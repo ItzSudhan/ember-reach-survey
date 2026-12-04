@@ -112,8 +112,18 @@ function drawLander(ctx, surface, rover, time) {
   ctx.fill();
   ctx.font = font(13, { bold: true });
   ctx.textAlign = 'center';
-  ctx.fillStyle = atLander(rover, surface) ? INK.good : INK.gold;
-  ctx.fillText(atLander(rover, surface) ? 'LANDER  ·  [L] LIFT OFF' : 'LANDER', x, y + 70);
+  if (atLander(rover, surface)) {
+    // The rover is parked on the pad and covers the near label: say it below, on a plate.
+    const text = 'ON THE PAD  ·  [L] LIFT OFF';
+    const w = ctx.measureText(text).width + 16;
+    ctx.fillStyle = 'rgba(6,10,21,0.8)';
+    ctx.fillRect(x - w / 2, y + 84, w, 20);
+    ctx.fillStyle = INK.good;
+    ctx.fillText(text, x, y + 99);
+  } else {
+    ctx.fillStyle = INK.gold;
+    ctx.fillText('LANDER', x, y + 70);
+  }
   ctx.restore();
 }
 
