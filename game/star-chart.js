@@ -231,7 +231,7 @@ function drawVeilLabel(ctx, camera, sector, veilOpen) {
   ctx.restore();
 }
 
-function drawHazards(ctx, camera, sector, time) {
+function drawHazards(ctx, camera, sector, time, names) {
   for (const h of sector.hazards) {
     const p = worldToScreen(camera, h.x, h.y);
     const r = h.r * camera.zoom;
@@ -285,12 +285,16 @@ function drawHazards(ctx, camera, sector, time) {
     ctx.font = font(12, { bold: true });
     ctx.textAlign = 'center';
     ctx.fillStyle = h.kind === 'storm' ? INK.storm : '#d8cfbd';
-    // Over the hazard's top, slid along it (or under it) to stay in the open chart, clear of the HUD.
+    // Over the hazard's top, slid along it (or under it) to stay in the open chart, clear of the HUD;
+    // where a world's name will sit there, under it or just inside its top edge instead.
     const text = `${h.label}  −HULL`;
     const w = ctx.measureText(text).width;
     const lx = Math.max(OPEN_CHART.x0 + w / 2 + 4, Math.min(OPEN_CHART.x1 - w / 2 - 4, p.x));
     const top = p.y - r - 6;
-    const ly = top - 12 < OPEN_CHART.y0 && p.y + r + 18 < OPEN_CHART.y1 ? p.y + r + 18 : top;
+    const under = p.y + r + 18;
+    const inOpen = (y) => y - 12 >= OPEN_CHART.y0 && y + 3 <= OPEN_CHART.y1;
+    const rows = [top, under, p.y - r + 22].filter(inOpen);
+    const ly = rows.find((y) => !hitsAny(names, lx - w / 2, y - 12, lx + w / 2, y + 3)) ?? rows[0] ?? (top - 12 < OPEN_CHART.y0 && under < OPEN_CHART.y1 ? under : top);
     if (Math.abs(lx - p.x) < r + w / 2) {
       ctx.fillText(text, lx, ly);
       labelBlocks.push({ x0: lx - w / 2, y0: ly - 12, x1: lx + w / 2, y1: ly + 3 });
@@ -371,6 +375,8 @@ function drawBodies(ctx, expedition, camera, time, labelled) {
     const p = worldToScreen(camera, b.x, b.y);
     discs.push({ b, x: p.x, y: p.y, r: bodyScreenRadius(b, camera.zoom) + 4 });
   }
+  // Every world first, then every name, so no world drawn later lands on an earlier one's name.
+  const shown = [];
   for (const b of sector.bodies) {
     const stellar = b.kind === 'star' || b.kind === 'pulsar';
     if (!b.charted && !stellar) continue;
@@ -382,7 +388,10 @@ function drawBodies(ctx, expedition, camera, time, labelled) {
     drawBody(ctx, b, p.x, p.y, r, time);
     ctx.restore();
     surveyMark(ctx, expedition, b, p.x, p.y, r);
-    if (!labelled) continue;
+    shown.push({ b, p, r, stellar });
+  }
+  if (!labelled) return;
+  for (const { b, p, r, stellar } of shown) {
     ctx.save();
     ctx.font = font(b.kind === 'station' ? 15 : stellar ? 15 : 13, { italic: !stellar && b.kind !== 'station', bold: stellar || b.kind === 'station' });
     ctx.fillStyle = b.kind === 'station' ? INK.gold : stellar ? hexAlpha(b.star.color, 0.95) : INK.cream;
@@ -393,12 +402,15 @@ function drawBodies(ctx, expedition, camera, time, labelled) {
     const jobHere = stellar && !b.scanned && expedition.job?.starId === b.id;
     const second = jobHere ? 190 : stellar && !b.scanned ? 112 : b.kind === 'station' ? 96 : 0;
     const bw = Math.max(nw, second);
-    // A name that would run under the HUD cards on the right goes on the world's left instead,
-    // if the world itself is in the open and the name would cover no other world there.
+    // A name that would run under the HUD cards on the right, or across a neighbouring world,
+    // goes on the world's left instead, if the world itself is in the open and the name would
+    // cover no other world there.
     const fx0 = p.x - r - 8 - bw;
     const fy = p.y + (stellar ? r + 18 : 4);
-    const flip = !shipHere && p.x < OPEN_CHART.x1 && p.x + r + 8 + bw > OPEN_CHART.x1 && fx0 > OPEN_CHART.x0
-      && !discs.some((d) => d.b !== b && fx0 < d.x + d.r && p.x - r - 8 > d.x - d.r && fy - 13 < d.y + d.r && fy + 4 > d.y - d.r);
+    const coversDisc = (x0, x1) => discs.some((d) => d.b !== b && x0 < d.x + d.r && x1 > d.x - d.r && fy - 13 < d.y + d.r && fy + 4 > d.y - d.r);
+    const inOpen = p.x > OPEN_CHART.x0 && p.x < OPEN_CHART.x1;
+    const crowded = p.x + r + 8 + bw > OPEN_CHART.x1 || coversDisc(p.x + r + 8, p.x + r + 8 + nw);
+    const flip = !shipHere && inOpen && crowded && fx0 > OPEN_CHART.x0 && !coversDisc(fx0, p.x - r - 8);
     ctx.textAlign = shipHere ? 'center' : flip ? 'right' : 'left';
     ctx.shadowColor = 'rgba(0,0,0,0.9)';
     ctx.shadowBlur = 4;
@@ -489,7 +501,7 @@ function overlapsBlock(x0, y0, x1, y1) {
 }
 
 /** A point on a ring, inside the open chart, where a label `w` wide fits without covering anything. */
-function ringLabelPoint(cx, cy, r, w = 200, dy = 0) {
+function ringLabelPoint(cx, cy, r, w = 200, dy = 0, keepOff = []) {
   for (let deg = -60; deg < 300; deg += 15) {
     const a = (deg * Math.PI) / 180;
     const x = cx + Math.cos(a) * r;
@@ -497,14 +509,37 @@ function ringLabelPoint(cx, cy, r, w = 200, dy = 0) {
     const x0 = x - w / 2;
     const y0 = y + dy - 10;
     if (x0 < 316 || x0 + w > 966 || y0 < 72 || y0 + 20 > 764) continue;
-    if (overlapsBlock(x0, y0, x0 + w, y0 + 20)) continue;
+    if (overlapsBlock(x0, y0, x0 + w, y0 + 20) || hitsAny(keepOff, x0, y0, x0 + w, y0 + 20)) continue;
     labelBlocks.push({ x0, y0, x1: x0 + w, y1: y0 + 20 });
     return { x, y };
   }
   return null;
 }
 
-function drawRangeRings(ctx, expedition, camera) {
+function hitsAny(boxes, x0, y0, x1, y1) {
+  return boxes.some((n) => x0 < n.x1 && x1 > n.x0 && y0 < n.y1 && y1 > n.y0);
+}
+
+/**
+ * World names are drawn late, on top of the chart's washes and rings: labels drawn before them
+ * (hazards, echoes, the scan pulse) keep clear of where each world and its name will go.
+ */
+function namesToCome(ctx, expedition, camera) {
+  const names = [];
+  ctx.save();
+  ctx.font = font(13, { italic: true });
+  for (const b of expedition.sector.bodies) {
+    if (!b.charted && b.kind !== 'star' && b.kind !== 'pulsar') continue;
+    const p = worldToScreen(camera, b.x, b.y);
+    const r = bodyScreenRadius(b, camera.zoom);
+    if (p.x < 300 || p.x > 980 || p.y < 60 || p.y > 760) continue;
+    names.push({ x0: p.x - r, y0: p.y - r - 2, x1: p.x + r + 12 + ctx.measureText(b.name).width, y1: p.y + r + 20 });
+  }
+  ctx.restore();
+  return names;
+}
+
+function drawRangeRings(ctx, expedition, camera, names) {
   const { ship, ledger } = expedition;
   const p = worldToScreen(camera, ship.x, ship.y);
   ctx.save();
@@ -531,7 +566,7 @@ function drawRangeRings(ctx, expedition, camera) {
       ctx.font = font(11, { bold: true });
       const wasText = `WAS ${Math.round(was)}`;
       const gw = ctx.measureText(wasText).width + 8;
-      const gp = ringLabelPoint(p.x, p.y, was * camera.zoom, gw);
+      const gp = ringLabelPoint(p.x, p.y, was * camera.zoom, gw, 0, names);
       if (gp) {
         ctx.fillStyle = 'rgba(6,10,21,0.8)';
         ctx.fillRect(gp.x - gw / 2, gp.y - 8, gw, 16);
@@ -555,7 +590,7 @@ function drawRangeRings(ctx, expedition, camera) {
       : `${DRIVE_MODES[mode].label} RANGE ${Math.round(now)}  ·  ${Math.round(ledger.fuel)} FUEL`;
     ctx.font = font(12, { bold: true });
     const w = ctx.measureText(text).width + 10;
-    const lp = ringLabelPoint(p.x, p.y, r, w);
+    const lp = ringLabelPoint(p.x, p.y, r, w, 0, names);
     if (lp) {
       ctx.fillStyle = 'rgba(6,10,21,0.85)';
       ctx.fillRect(lp.x - w / 2, lp.y - 9, w, 18);
@@ -769,20 +804,8 @@ function drawVoyage(ctx, expedition, camera) {
  * Echoes: each is a wedge of the chart, out from the world that heard it, where an unread find
  * lies. Sonar ripples run outward through the wedge; a strong echo (a wonder) is drawn bolder.
  */
-function drawEchoes(ctx, expedition, camera, time) {
+function drawEchoes(ctx, expedition, camera, time, names) {
   if (expedition.echoes.length === 0) return;
-  // World names are drawn later, on top: an echo's label keeps clear of where they will go.
-  const names = [];
-  ctx.save();
-  ctx.font = font(13, { italic: true });
-  for (const b of expedition.sector.bodies) {
-    if (!b.charted && b.kind !== 'star' && b.kind !== 'pulsar') continue;
-    const p = worldToScreen(camera, b.x, b.y);
-    const r = bodyScreenRadius(b, camera.zoom);
-    if (p.x < 300 || p.x > 980 || p.y < 60 || p.y > 760) continue;
-    names.push({ x0: p.x - r, y0: p.y - r - 2, x1: p.x + r + 12 + ctx.measureText(b.name).width, y1: p.y + r + 20 });
-  }
-  ctx.restore();
   for (const e of expedition.echoes) {
     const o = worldToScreen(camera, e.x, e.y);
     // A new echo runs out from the world that heard it, then settles into its wedge.
@@ -835,7 +858,7 @@ function drawEchoes(ctx, expedition, camera, time) {
       const y = o.y + Math.sin(a) * r;
       if (x - w / 2 < 316 || x + w / 2 > 966 || y < 82 || y > 740) continue;
       if (overlapsBlock(x - w / 2, y - 8, x + w / 2, y + 8)) continue;
-      if (names.some((n) => x - w / 2 < n.x1 && x + w / 2 > n.x0 && y - 8 < n.y1 && y + 8 > n.y0)) continue;
+      if (hitsAny(names, x - w / 2, y - 8, x + w / 2, y + 8)) continue;
       labelBlocks.push({ x0: x - w / 2, y0: y - 8, x1: x + w / 2, y1: y + 8 });
       ctx.fillStyle = 'rgba(6,20,24,0.8)';
       ctx.fillRect(x - w / 2, y - 8, w, 16);
@@ -849,7 +872,7 @@ function drawEchoes(ctx, expedition, camera, time) {
   }
 }
 
-function drawPulses(ctx, expedition, camera) {
+function drawPulses(ctx, expedition, camera, names) {
   for (const pulse of expedition.pulses) {
     const p = worldToScreen(camera, pulse.x, pulse.y);
     const r = pulse.r * camera.zoom;
@@ -877,7 +900,7 @@ function drawPulses(ctx, expedition, camera) {
     ctx.font = font(12, { bold: true });
     const text = `SCAN PULSE  ·  ${pulse.found} READ  ·  ${pulse.charted} NEWLY CHARTED`;
     const w = ctx.measureText(text).width + 12;
-    const lp = fade > 0.3 && r > 60 ? ringLabelPoint(p.x, p.y, r, w, 21) : null;
+    const lp = fade > 0.3 && r > 60 ? ringLabelPoint(p.x, p.y, r, w, 21, names) : null;
     if (lp) {
       ctx.fillStyle = `rgba(6,20,24,${0.85 * fade})`;
       ctx.fillRect(lp.x - w / 2, lp.y + 12, w, 18);
@@ -907,11 +930,13 @@ export function drawFlightChart(ctx, expedition, camera, time, { markers = false
   drawGraticule(ctx, camera, sector);
   drawRegions(ctx, camera, sector);
   drawVeil(ctx, camera, sector, expedition.veilOpen, time);
-  drawHazards(ctx, camera, sector, time);
+  // Every label drawn before the worlds keeps clear of where their names will go.
+  const names = namesToCome(ctx, expedition, camera);
+  drawHazards(ctx, camera, sector, time, names);
   drawOrbits(ctx, camera, sector);
-  drawRangeRings(ctx, expedition, camera);
-  drawEchoes(ctx, expedition, camera, time);
-  drawPulses(ctx, expedition, camera);
+  drawRangeRings(ctx, expedition, camera, names);
+  drawEchoes(ctx, expedition, camera, time, names);
+  drawPulses(ctx, expedition, camera, names);
   drawVeilLabel(ctx, camera, sector, expedition.veilOpen);
   drawBodies(ctx, expedition, camera, time, true);
   drawFlashes(ctx, expedition, camera);
