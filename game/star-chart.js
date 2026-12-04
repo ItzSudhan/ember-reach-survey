@@ -379,6 +379,10 @@ function drawBodies(ctx, expedition, camera, time, labelled) {
     const lx = shipHere ? p.x : p.x + r + 8;
     const ly = p.y + (stellar ? r + 18 : shipHere ? r + 30 : 4);
     ctx.fillText(b.name, lx, ly);
+    const nw = ctx.measureText(b.name).width;
+    const second = stellar && !b.scanned ? 112 : b.kind === 'station' ? 96 : 0;
+    const bw = Math.max(nw, second);
+    nameBlocks.push({ x0: shipHere ? lx - bw / 2 : lx, y0: ly - 13, x1: shipHere ? lx + bw / 2 : lx + bw, y1: ly + (second ? 18 : 4) });
     if (stellar && !b.scanned) {
       ctx.font = font(11, { bold: true });
       ctx.fillStyle = 'rgba(243,231,200,0.55)';
@@ -441,6 +445,9 @@ let labelBlocks = [];
 
 // Lines a label must not sit on (the planned route), as screen segments.
 let labelLines = [];
+
+// World and station names as drawn this frame, for the LARK's drift label to keep off.
+let nameBlocks = [];
 
 function overlapsBlock(x0, y0, x1, y1) {
   if (labelBlocks.some((b) => x0 < b.x1 && x1 > b.x0 && y0 < b.y1 && y1 > b.y0)) return true;
@@ -841,6 +848,7 @@ export function drawFlightChart(ctx, expedition, camera, time, { markers = false
   // Chart labels must not hide under the callout or the route's price.
   const tag = routeTag(ctx, expedition, camera);
   labelBlocks = [];
+  nameBlocks = [];
   if (expedition.callout && expedition.mode === 'flight') {
     const c = calloutBox(true);
     labelBlocks.push({ x0: c.x, y0: c.y, x1: c.x + c.w, y1: c.y + c.h });
@@ -864,7 +872,8 @@ export function drawFlightChart(ctx, expedition, camera, time, { markers = false
   const toScreen = (x, y) => worldToScreen(camera, x, y);
   drawTrail(ctx, ship.trail, toScreen);
   const p = toScreen(ship.x, ship.y);
-  drawVelocityTick(ctx, ship, p.x, p.y, camera.zoom);
+  const labelFits = (x0, y0, x1, y1) => !overlapsBlock(x0, y0, x1, y1) && !nameBlocks.some((b) => x0 < b.x1 && x1 > b.x0 && y0 < b.y1 && y1 > b.y0);
+  drawVelocityTick(ctx, ship, p.x, p.y, camera.zoom, labelFits);
   // The LARK is drawn at a fixed screen length, larger than its scale, so it reads at any zoom.
   drawShip(ctx, ship, p.x, p.y, SHIP_SCREEN_LENGTH, time, expedition.course?.mode ?? 'burn');
   if (markers) drawEdgeMarkers(ctx, expedition, camera);

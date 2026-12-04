@@ -148,8 +148,11 @@ export function drawTrail(ctx, trail, toScreen) {
   ctx.restore();
 }
 
-/** A tick from the ship along its velocity, labelled with its speed: drift you can read. */
-export function drawVelocityTick(ctx, ship, x, y, scale) {
+/**
+ * A tick from the ship along its velocity, labelled with its speed: drift you can read. The label
+ * sits past the arrow, or beside the tick when `fits` (a screen box test) says that spot is taken.
+ */
+export function drawVelocityTick(ctx, ship, x, y, scale, fits = () => true) {
   const speed = Math.hypot(ship.vx, ship.vy);
   if (speed < 6) return;
   const len = Math.min(90, speed * 0.32) * Math.max(0.6, scale);
@@ -174,7 +177,18 @@ export function drawVelocityTick(ctx, ship, x, y, scale) {
   ctx.fill();
   ctx.font = 'bold 11px Menlo, monospace';
   ctx.fillStyle = 'rgba(243,231,200,0.85)';
-  ctx.textAlign = ux >= 0 ? 'left' : 'right';
-  ctx.fillText(`DRIFT VECTOR ${Math.round(speed)}/s`, tx + ux * 12 + (ux >= 0 ? 4 : -4), ty + uy * 12 + 4);
+  const text = `DRIFT VECTOR ${Math.round(speed)}/s`;
+  const w = ctx.measureText(text).width;
+  // Past the arrow first, then centred to either side of the tick's middle.
+  const mx = x + ux * (22 + len / 2);
+  const my = y + uy * (22 + len / 2);
+  const spots = [
+    { x: ux >= 0 ? tx + ux * 12 + 4 : tx + ux * 12 - 4 - w, y: ty + uy * 12 + 4 },
+    { x: mx - uy * 18 - w / 2, y: my + ux * 18 + 4 },
+    { x: mx + uy * 18 - w / 2, y: my - ux * 18 + 4 },
+  ];
+  const spot = spots.find((s) => fits(s.x - 2, s.y - 10, s.x + w + 2, s.y + 3)) ?? spots[0];
+  ctx.textAlign = 'left';
+  ctx.fillText(text, spot.x, spot.y);
   ctx.restore();
 }
