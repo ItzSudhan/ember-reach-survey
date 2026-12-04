@@ -33,9 +33,10 @@ export function generateSurface(body, seed) {
   }
   const extras = rng.shuffle(SITE_KINDS).slice(0, body.discoveryId ? 2 : 3);
   for (const extra of extras) sites.push({ ...jitter(spots[spot++]), kind: extra.kind, label: extra.label, reward: extra.reward, text: extra.text, done: false });
-  // Keep craters off the sites and the lander pad.
+  // Keep craters off the sites and the lander pad. A sea world keeps none: its water has long
+  // since filled and smoothed them (they are still rolled, so the seed's sequence is the same).
   const clear = [lander, ...sites];
-  const keptCraters = craters.filter((c) => clear.every((p) => Math.hypot(p.x - c.x, p.y - c.y) > c.r + 40));
+  const keptCraters = body.kind === 'ocean' ? [] : craters.filter((c) => clear.every((p) => Math.hypot(p.x - c.x, p.y - c.y) > c.r + 40));
   return {
     bodyId: body.id,
     name: body.name,

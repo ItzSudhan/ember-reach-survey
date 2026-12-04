@@ -117,10 +117,109 @@ function drawLander(ctx, surface, rover, time) {
   ctx.restore();
 }
 
+// The shapes of the surface finds once the rover has reached them (the crystal caverns use the
+// shard cluster drawn in siteGlyph). Each takes the site's centre, its rarity colour and the time.
+const FIND_GLYPHS = {
+  'kelp-shallows'(ctx, x, y, color, time) {
+    // A tide pool with fronds swaying up out of it.
+    ctx.fillStyle = 'rgba(40,120,140,0.85)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 6, 30, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 7; i++) {
+      const bx = x - 21 + i * 7;
+      const sway = Math.sin(time * 2 + i) * 5;
+      ctx.strokeStyle = i % 2 ? '#7fe0a0' : hexAlpha(color, 0.95);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(bx, y + 6);
+      ctx.quadraticCurveTo(bx + sway - 6, y - 14, bx + sway, y - 30 - (i % 3) * 7);
+      ctx.stroke();
+    }
+  },
+  'basalt-spires'(ctx, x, y, color) {
+    // Hexagonal columns seen from above, their tops catching the light.
+    const cols = [[0, 0, 13], [-22, 6, 10], [20, 8, 11], [-10, -18, 9], [12, -16, 10], [-4, 20, 8]];
+    for (const [dx, dy, r] of cols) {
+      ctx.beginPath();
+      for (let k = 0; k < 6; k++) {
+        const a = (k * Math.PI) / 3 + 0.5;
+        ctx.lineTo(x + dx + Math.cos(a) * r, y + dy + Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fillStyle = '#3c3a40';
+      ctx.fill();
+      ctx.strokeStyle = hexAlpha(color, 0.9);
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(230,220,210,0.35)';
+      ctx.beginPath();
+      ctx.arc(x + dx - r * 0.25, y + dy - r * 0.25, r * 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  },
+  'tidal-springs'(ctx, x, y, color, time) {
+    // Steaming vents: rings in the ground and puffs drifting off them.
+    for (const [dx, dy] of [[-10, 4], [12, -2], [0, 12]]) {
+      ctx.strokeStyle = hexAlpha(color, 0.9);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x + dx, y + dy, 6, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 6; i++) {
+      const k = (time * 0.6 + i / 6) % 1;
+      ctx.fillStyle = `rgba(240,250,255,${0.55 * (1 - k)})`;
+      ctx.beginPath();
+      ctx.arc(x + Math.sin(i * 2.3) * 10 + k * 12, y - k * 46, 5 + k * 9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  },
+  'fossil-riverbeds'(ctx, x, y, color) {
+    // A dry channel winding through, with a coiled shell laid bare in its bed.
+    ctx.strokeStyle = 'rgba(40,25,15,0.6)';
+    ctx.lineWidth = 9;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x - 40, y + 14);
+    ctx.bezierCurveTo(x - 14, y - 20, x + 10, y + 26, x + 40, y - 10);
+    ctx.stroke();
+    ctx.strokeStyle = '#efe3c8';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    for (let t = 0; t < 4 * Math.PI; t += 0.2) ctx.lineTo(x + Math.cos(t) * t * 1.5, y + Math.sin(t) * t * 1.5);
+    ctx.stroke();
+    ctx.strokeStyle = hexAlpha(color, 0.9);
+    ctx.lineWidth = 1;
+    for (let k = 0; k < 8; k++) {
+      const t = 1.5 + k * 1.3;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(t) * t * 1.1, y + Math.sin(t) * t * 1.1);
+      ctx.lineTo(x + Math.cos(t) * t * 1.9, y + Math.sin(t) * t * 1.9);
+      ctx.stroke();
+    }
+  },
+  'dust-plains'(ctx, x, y, color, time) {
+    // A dust devil turning over the oxidiser crust.
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 4; i++) {
+      ctx.strokeStyle = i === 0 ? hexAlpha(color, 0.9) : `rgba(230,200,160,${0.7 - i * 0.12})`;
+      ctx.lineWidth = 3 - i * 0.5;
+      ctx.beginPath();
+      for (let t = 0; t < 5.5; t += 0.15) {
+        const r = 4 + t * (5 + i * 1.5);
+        ctx.lineTo(x + Math.cos(t + time * 3 + i) * r, y - t * 3 + Math.sin(t + time * 3 + i) * r * 0.45);
+      }
+      ctx.stroke();
+    }
+  },
+};
+
 function siteGlyph(ctx, site, time) {
   const { x, y } = site;
   if (site.kind === 'discovery' && site.done) {
-    // The find itself, unearthed: a cluster of shards in its rarity's colour, lit from below.
+    // The find itself, unearthed, in its rarity's glow: each surface find has its own shape.
     const color = RARITY[discoveryById(site.discoveryId).rarity].color;
     const glow = ctx.createRadialGradient(x, y, 0, x, y, 70);
     glow.addColorStop(0, hexAlpha(color, 0.55 + Math.sin(time * 3) * 0.1));
@@ -133,6 +232,11 @@ function siteGlyph(ctx, site, time) {
     ctx.beginPath();
     ctx.ellipse(x, y + 8, 34, 12, 0, 0, Math.PI * 2);
     ctx.fill();
+    const paint = FIND_GLYPHS[site.discoveryId];
+    if (paint) {
+      paint(ctx, x, y, color, time);
+      return;
+    }
     const shards = [[-24, 22, -0.5], [-13, 38, -0.25], [-3, 52, -0.05], [9, 42, 0.18], [20, 28, 0.42], [-7, 24, 0.5], [14, 18, -0.6]];
     for (const [dx, tall, lean] of shards) {
       const bx = x + dx;
@@ -314,14 +418,16 @@ export function drawSurface(ctx, expedition, time) {
   const { surface, rover } = expedition;
   ctx.drawImage(terrainImage(surface), 0, 0, SURFACE_W, SURFACE_H);
   ctx.save();
+  // Boulders lie on dry ground only (a sea world's rocks are under water).
+  const rocks = surface.kind === 'ocean' ? surface.rocks.filter((r) => groundHeight(surface, r.x, r.y) >= 0.43) : surface.rocks;
   ctx.fillStyle = 'rgba(30,20,10,0.35)';
-  for (const r of surface.rocks) {
+  for (const r of rocks) {
     ctx.beginPath();
     ctx.arc(r.x + 2, r.y + 2, r.r, 0, Math.PI * 2);
     ctx.fill();
   }
   ctx.fillStyle = 'rgba(240,225,200,0.5)';
-  for (const r of surface.rocks) {
+  for (const r of rocks) {
     ctx.beginPath();
     ctx.arc(r.x, r.y, r.r * 0.8, 0, Math.PI * 2);
     ctx.fill();
