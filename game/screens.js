@@ -225,7 +225,7 @@ export function drawResults(ctx, expedition, time) {
   ctx.fillText(ENDING_TITLE[end.reason], 30, 74);
   ctx.restore();
 
-  drawPanel(ctx, 20, 100, 400, 360, 'SURVEY SCORE');
+  drawPanel(ctx, 20, 100, 400, 400, 'SURVEY SCORE');
   ctx.save();
   ctx.font = font(96, { bold: true });
   ctx.fillStyle = end.grade === 'S' || end.grade === 'A' ? RARITY.legendary.color : INK.cream;
@@ -238,7 +238,7 @@ export function drawResults(ctx, expedition, time) {
   ctx.fillText('POINTS', 152, 194);
   ctx.font = font(14, { mono: true });
   end.lines.forEach((l, i) => {
-    const y = 252 + i * 26;
+    const y = 248 + i * 24;
     ctx.fillStyle = INK.creamDim;
     ctx.fillText(l.label, 40, y);
     ctx.textAlign = 'right';
@@ -249,10 +249,11 @@ export function drawResults(ctx, expedition, time) {
   ctx.font = font(13, { italic: true });
   ctx.fillStyle = INK.creamDim;
   const L = expedition.ledger;
-  ctx.fillText(`Day ${Math.floor(end.day)} · ${Math.round(L.fuelBurned)} fuel burned · ${Math.round(L.hullLost)} hull lost`, 40, 400);
-  ctx.fillText(`Flown: ${Math.round(L.distance.burn)} on BURN, ${Math.round(L.distance.drift)} on DRIFT`, 40, 420);
-  if (end.keep < 1) ctx.fillText(`Only ${Math.round(end.keep * 100)}% of the find value reached home.`, 40, 440);
+  ctx.fillText(`Day ${Math.floor(end.day)} · ${Math.round(L.fuelBurned)} fuel burned · ${Math.round(L.hullLost)} hull lost`, 40, 368);
+  ctx.fillText(`Flown: ${Math.round(L.distance.burn)} on BURN, ${Math.round(L.distance.drift)} on DRIFT`, 40, 385);
+  if (end.keep < 1) ctx.fillText(`Only ${Math.round(end.keep * 100)}% of the find value reached home.`, 40, 402);
   ctx.restore();
+  drawVoyageGraph(ctx, expedition, 40, 428, 360, 56);
 
   drawPanel(ctx, 436, 100, 824, 400, 'ROUTE TRAVELLED');
   drawSectorPlate(ctx, expedition, { x: 446, y: 112, w: 804, h: 380 }, time, { detail: true });
@@ -286,6 +287,59 @@ export function drawResults(ctx, expedition, time) {
   }
   ctx.restore();
   drawControlsStrip(ctx, 'ENTER new expedition on the next sector  ·  R fly this sector again  ·  C codex');
+}
+
+/**
+ * Fuel and hull across the 45 days of the contract, from the route's own record, with a mark
+ * on the day line for each find: the climbs in the fuel line are refits and finds that paid.
+ */
+function drawVoyageGraph(ctx, expedition, x, y, w, h) {
+  const L = expedition.ledger;
+  const points = [...expedition.track.filter((t) => t.fuel !== undefined), { day: L.day, fuel: L.fuel, hull: L.hull }];
+  const topFuel = Math.max(L.maxFuel, ...points.map((p) => p.fuel));
+  const X = (day) => x + ((Math.min(day, L.dayLimit) - 1) / (L.dayLimit - 1)) * w;
+  const Y = (v) => y + h - 3 - v * (h - 6);
+  ctx.save();
+  ctx.fillStyle = 'rgba(224,187,108,0.06)';
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = INK.goldFaint;
+  ctx.lineWidth = 1;
+  for (let d = 5; d < L.dayLimit; d += 5) {
+    ctx.beginPath();
+    ctx.moveTo(X(d), y);
+    ctx.lineTo(X(d), y + h);
+    ctx.stroke();
+  }
+  const line = (key, scale, color, width) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    points.forEach((p, i) => (i ? ctx.lineTo(X(p.day), Y(p[key] / scale)) : ctx.moveTo(X(p.day), Y(p[key] / scale))));
+    ctx.stroke();
+  };
+  line('hull', L.maxHull, 'rgba(243,231,200,0.45)', 1.2);
+  line('fuel', topFuel, INK.burn, 1.8);
+  for (const f of expedition.found) {
+    const d = discoveryById(f.id);
+    const fx = X(f.day);
+    ctx.fillStyle = RARITY[d.rarity].color;
+    ctx.beginPath();
+    ctx.moveTo(fx, y + h - 4);
+    ctx.lineTo(fx + 4, y + h);
+    ctx.lineTo(fx, y + h + 4);
+    ctx.lineTo(fx - 4, y + h);
+    ctx.fill();
+  }
+  // The key sits above the plot, clear of the lines.
+  ctx.font = font(10, { bold: true });
+  ctx.fillStyle = INK.burn;
+  ctx.fillText('— FUEL', x, y - 5);
+  ctx.fillStyle = 'rgba(243,231,200,0.6)';
+  ctx.fillText('— HULL', x + 50, y - 5);
+  ctx.fillStyle = INK.goldDim;
+  ctx.textAlign = 'right';
+  ctx.fillText(`DAY 1 TO ${L.dayLimit}  ·  ◆ A FIND`, x + w, y - 5);
+  ctx.restore();
 }
 
 /** Short words for what a find gave, e.g. "+30 FUEL · SCAN +90". */

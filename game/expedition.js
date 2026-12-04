@@ -4,7 +4,7 @@
 import { generateSector, bodyById, tierOfX } from './sector-generator.js';
 import { advanceOrbits } from './orbital-drift.js';
 import { createShip, applyManualThrust, integrateDrift, recordTrail, shipSpeed } from './thrust-model.js';
-import { createLedger, spendFuel, addFuel, raiseTank, damageHull, repairHull, passDays, earnCredits, spendCredits, fuelPercent } from './fuel-ledger.js';
+import { createLedger, START_FUEL, START_HULL, spendFuel, addFuel, raiseTank, damageHull, repairHull, passDays, earnCredits, spendCredits, fuelPercent } from './fuel-ledger.js';
 import { planBothModes, engageCourse, stepCourse, SECONDS_PER_DAY, DRIVE_MODES, STORM_DPS, VEIL_DPS, planRoute, rangeFor } from './route-planner.js';
 import { firePulse, stepPulses, readBody, scanRanges, listenForEcho, SCAN_DAYS } from './scanner.js';
 import { createLog, writeLog } from './captains-log.js';
@@ -47,7 +47,7 @@ export function createExpedition(seed) {
     surface: null,
     surfaces: {},
     rover: null,
-    track: [{ x: ship.x, y: ship.y, day: 1 }],
+    track: [{ x: ship.x, y: ship.y, day: 1, fuel: START_FUEL, hull: START_HULL }],
     trackClock: 0,
     hazardNow: null,
     strandedClock: 0,
@@ -399,7 +399,7 @@ function stepFlight(expedition, dt, controls) {
   if (expedition.trackClock > 0.4) {
     expedition.trackClock = 0;
     const last = expedition.track[expedition.track.length - 1];
-    if (Math.hypot(last.x - ship.x, last.y - ship.y) > 12) expedition.track.push({ x: ship.x, y: ship.y, day: ledger.day });
+    if (Math.hypot(last.x - ship.x, last.y - ship.y) > 12) expedition.track.push({ x: ship.x, y: ship.y, day: ledger.day, fuel: ledger.fuel, hull: ledger.hull });
   }
   applyHazards(expedition, dt);
   stepPulses(expedition, dt, (body, depth, pulse) => {
