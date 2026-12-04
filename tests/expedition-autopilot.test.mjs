@@ -6,7 +6,7 @@ import { createExpedition, nearestFuel, plotWayHome, selectTarget, queueStop, dr
 import { buyRumour, rumourPrice, fitTank, tankPrice, jobOffer, takeJob, JOB_MIN_DISTANCE } from '../game/station-trade.js';
 import { listenForEcho, ECHO_SPREAD } from '../game/scanner.js';
 import { createCaptain, runCaptain } from '../game/autopilot-captain.js';
-import { DISCOVERIES, discoveryById } from '../game/discovery-table.js';
+import { DISCOVERIES, discoveryById, isWonder } from '../game/discovery-table.js';
 import { planRoute, DRIVE_MODES, rangeFor, homeLegAfter, MAX_STOPS, reRouting } from '../game/route-planner.js';
 
 let checks = 0;
@@ -338,6 +338,28 @@ for (const seed of [1, 2, 3, 7, 42, 'reach']) {
   for (let i = 0; i < 90 && e.job; i++) stepExpedition(e, 1 / 30, idle);
   check(e.job === null && star.scanned && e.log.entries.some((l) => l.text.startsWith('Job done')), 'reading the star settles the job');
   check(e.ledger.credits >= before + offer.pay && e.jobsDone === 1, `and pays its ${offer.pay}₡, counted for the results`);
+}
+
+// 3l. A rare find's data hold a lead: an echo, from any distance, toward the nearest wonder still
+// unread. A second lead points at a different wonder; with none left, there is no lead.
+{
+  const e = createExpedition(12);
+  const from = e.sector.bodies.find((b) => b.kind === 'ice');
+  const wonderHost = (id) => {
+    const b = e.sector.bodies.find((x) => x.id === id);
+    return b && !b.scanned && isWonder(discoveryById(b.discoveryId));
+  };
+  applyDiscovery(e, from, discoveryById('auroral-crown'), from.x, from.y);
+  const lead = e.echoes.at(-1);
+  check(lead?.lead && lead.fromId === from.id && wonderHost(lead.hostId), 'a rare find gives a lead to an unread wonder');
+  check(e.log.entries.some((l) => l.text.startsWith('Its data point to another wonder')), 'and the log says which way');
+  applyDiscovery(e, from, discoveryById('glow-ocean'), from.x, from.y);
+  const second = e.echoes.at(-1);
+  check(second?.lead && second !== lead && second.hostId !== lead.hostId && wonderHost(second.hostId), 'a second lead points at another wonder');
+  for (const b of e.sector.bodies) if (b.discoveryId && isWonder(discoveryById(b.discoveryId))) b.scanned = true;
+  const count = e.echoes.length;
+  applyDiscovery(e, from, discoveryById('ember-rogue'), from.x, from.y);
+  check(e.echoes.length === count, 'with every wonder read there is no lead');
 }
 
 // 3c. The planner prices the leg home from the end of a course against the tank left there.

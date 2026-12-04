@@ -49,20 +49,20 @@ export const DISCOVERIES = [
   { id: 'ark-patience', name: "Derelict Ark 'Patience'", rarity: 'rare', host: 'derelict', tier: 2, where: 'orbit', value: 140,
     effect: { hull: 30, reveal: 6 }, effectText: 'SALVAGE +30 hull, ark logs chart 6 bodies', note: 'A seed ark that never arrived. Its logs still hold a map.' },
   { id: 'glow-ocean', name: 'Bioluminescent Ocean', rarity: 'rare', host: 'ocean', tier: 2, where: 'orbit', value: 150,
-    effect: {}, effectText: 'LIFE: survey data +150 credits', note: 'The night side glows blue where the tides stir it.' },
+    effect: { lead: true }, effectText: 'LIFE: +150 credits and a lead to a wonder', note: 'The night side glows blue where the tides stir it.' },
   { id: 'auroral-crown', name: 'Auroral Crown', rarity: 'rare', host: 'ice', tier: 2, where: 'orbit', value: 125,
-    effect: {}, effectText: 'Survey data +125 credits', note: 'Green and violet curtains ring both poles at once.' },
+    effect: { lead: true }, effectText: '+125 credits and a lead to a wonder', note: 'Green and violet curtains ring both poles at once.' },
   { id: 'ember-rogue', name: 'Wandering Ember World', rarity: 'rare', host: 'rogue', tier: 2, where: 'orbit', value: 145,
-    effect: {}, effectText: 'Survey data +145 credits', note: 'A sunless world, still warm from within, drifting between stars.' },
+    effect: { lead: true }, effectText: '+145 credits and a lead to a wonder', note: 'A sunless world, still warm from within, drifting between stars.' },
 
   { id: 'lantern-pulsar', name: 'The Lantern Pulsar', rarity: 'legendary', host: 'pulsar', tier: 3, where: 'orbit', value: 300,
-    effect: {}, effectText: 'WONDER: the beacon the Reach is named for', note: 'Twin beams sweep the Reach thirty times a second. A lighthouse with no keeper.' },
+    effect: { lead: true }, effectText: 'WONDER: its beams sweep across the next one', note: 'Twin beams sweep the Reach thirty times a second. A lighthouse with no keeper.' },
   { id: 'sleeping-engine', name: 'The Sleeping Engine', rarity: 'legendary', host: 'engine', tier: 3, where: 'orbit', value: 260,
     effect: { maxFuel: 40, fuel: 60 }, effectText: 'TANK +40 capacity and +60 fuel', note: 'A drive the size of a moon, idling. It fills the LARK without being asked.' },
   { id: 'first-orrery', name: 'Orrery of the First Cartographers', rarity: 'legendary', host: 'orrery', tier: 3, where: 'orbit', value: 320,
     effect: { reveal: 99 }, effectText: 'THE WHOLE REACH CHARTED', note: 'Brass-bright rings that model every orbit in the Reach.' },
   { id: 'diamond-rain', name: 'Diamond-Rain Giant', rarity: 'legendary', host: 'gas', tier: 3, where: 'orbit', value: 280,
-    effect: {}, effectText: 'WONDER: survey data +280 credits', note: 'Carbon storms crush soot into diamonds that fall for days.' },
+    effect: { lead: true }, effectText: 'WONDER: +280 credits and a lead to the next', note: 'Carbon storms crush soot into diamonds that fall for days.' },
 ];
 
 export const DISCOVERY_COUNT = DISCOVERIES.length;

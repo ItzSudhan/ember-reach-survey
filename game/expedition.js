@@ -334,6 +334,19 @@ export function applyDiscovery(expedition, body, discovery, x, y) {
   // A burst of the find's colour on the chart where it was made.
   expedition.flashes.push({ x, y, t: 0, bodyId: body.id, find: discovery.rarity });
   writeLog(log, ledger.day, `${discovery.name} on ${body.name}. ${discovery.effectText}.`, wonder ? 'wonder' : 'find', discovery.rarity);
+  if (e.lead) {
+    // A lead: the find's data hold a bearing to the nearest wonder still unread, from anywhere.
+    const echo = listenForEcho(expedition, body, null, { reach: Infinity, wondersOnly: true });
+    if (echo) {
+      echo.lead = true;
+      rememberEcho(expedition, echo);
+      gain.lead = true;
+      writeLog(log, ledger.day, `Its data point to another wonder ~${Math.round(echo.dist / 50) * 50} out to the ${echo.bearing}.`, 'info');
+    } else {
+      const unread = expedition.sector.bodies.some((b) => b.discoveryId && !b.scanned && b !== body && isWonder(discoveryById(b.discoveryId)) && !expedition.found.some((f) => f.id === b.discoveryId));
+      writeLog(log, ledger.day, unread ? 'Its data agree with an echo already heard.' : 'Its data point nowhere new: no wonder is left unread.', 'info');
+    }
+  }
   // Each find gets its moment: one that lands while another is still showing waits its turn.
   const after = { burn: rangeFor(ledger, 'burn'), drift: rangeFor(ledger, 'drift'), scan: scanRanges(expedition).chart };
   const callout = { discovery, body, t: 0, x, y, before, after };
