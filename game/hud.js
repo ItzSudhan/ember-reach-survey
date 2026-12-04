@@ -146,7 +146,8 @@ function drawLedgerPanel(ctx, expedition, x, y, w, h) {
     const homeLine = (mode, yy) => {
       const p = home[mode];
       ctx.fillStyle = p.reachable && !p.late ? (mode === 'burn' ? INK.burn : INK.drift) : INK.warn;
-      ctx.fillText(`${DRIVE_MODES[mode].label.padEnd(5)} −${String(Math.round(p.fuel)).padStart(3)} fuel ${p.days.toFixed(1).padStart(5)} d`, x + 14, yy);
+      // Fuel, days, and the day it would dock: the contract's clock beside the tank.
+      ctx.fillText(`${DRIVE_MODES[mode].label.padEnd(5)} −${String(Math.round(p.fuel)).padStart(3)} fuel ${p.days.toFixed(1).padStart(5)} d  D${Math.floor(p.arriveDay)}`, x + 14, yy);
     };
     homeLine('burn', y + 46);
     homeLine('drift', y + 63);
