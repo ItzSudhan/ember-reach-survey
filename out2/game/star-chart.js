@@ -912,11 +912,14 @@ export function drawSectorPlate(ctx, expedition, rect, time, { detail = false, r
   }
   // Names go on after every mark, the finds first, each beside its mark where it covers no other.
   labels.sort((a, b) => b.rank - a.rank);
-  const placed = [];
+  // Every named mark is kept clear too, so no name runs across a neighbour's ring.
+  const placed = labels.filter((l) => !l.centred).map((l) => ({ x0: l.x - 7, y0: l.y - 7, x1: l.x + 7, y1: l.y + 7 }));
   for (const l of labels) {
     ctx.font = l.font;
     const w = ctx.measureText(l.text).width;
-    const spots = l.centred ? [[-w / 2, 4], [-w / 2, -8], [-w / 2, 16]] : [[9, 4], [-9 - w, 4], [-w / 2, -10], [-w / 2, 17]];
+    const spots = l.centred
+      ? [[-w / 2, 4], [-w / 2, -8], [-w / 2, 16]]
+      : [[9, 4], [-9 - w, 4], [-w / 2, -10], [-w / 2, 17], [9, -7], [9, 15], [-9 - w, -7], [-9 - w, 15]];
     for (const [dx, dy] of spots) {
       const box = { x0: l.x + dx - 2, y0: l.y + dy - 10, x1: l.x + dx + w + 2, y1: l.y + dy + 3 };
       if (box.x0 < rect.x || box.x1 > rect.x + rect.w) continue;

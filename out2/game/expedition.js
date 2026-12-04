@@ -218,16 +218,30 @@ export function applyDiscovery(expedition, body, discovery, x, y) {
   const { ledger, log } = expedition;
   // How far the LARK could reach before the find: the chart shows the old ring beside the new.
   const before = { burn: rangeFor(ledger, 'burn'), drift: rangeFor(ledger, 'drift'), scan: scanRanges(expedition).chart };
-  expedition.found.push({ id: discovery.id, bodyId: body.id, day: ledger.day, x, y });
+  // gain keeps what the find actually gave (a full tank takes less), for the results screen.
+  const gain = {};
+  expedition.found.push({ id: discovery.id, bodyId: body.id, day: ledger.day, x, y, gain });
   earnCredits(ledger, discovery.value, discovery.name);
   const e = discovery.effect;
-  if (e.maxFuel) raiseTank(ledger, e.maxFuel);
-  if (e.fuel) addFuel(ledger, e.fuel, discovery.name);
-  if (e.hull) repairHull(ledger, e.hull, discovery.name);
-  if (e.scanRange) expedition.scanBonus += e.scanRange;
-  if (e.days) passDays(ledger, e.days, discovery.name);
-  if (e.unlockVeil) expedition.veilOpen = true;
-  if (e.reveal) revealNearest(expedition, x, y, e.reveal);
+  if (e.maxFuel) {
+    raiseTank(ledger, e.maxFuel);
+    gain.tank = e.maxFuel;
+  }
+  if (e.fuel) gain.fuel = Math.round(addFuel(ledger, e.fuel, discovery.name));
+  if (e.hull) gain.hull = Math.round(repairHull(ledger, e.hull, discovery.name));
+  if (e.scanRange) {
+    expedition.scanBonus += e.scanRange;
+    gain.scan = e.scanRange;
+  }
+  if (e.days) {
+    passDays(ledger, e.days, discovery.name);
+    gain.days = -e.days;
+  }
+  if (e.unlockVeil) {
+    expedition.veilOpen = true;
+    gain.veil = true;
+  }
+  if (e.reveal) gain.reveal = revealNearest(expedition, x, y, e.reveal);
   const wonder = isWonder(discovery);
   writeLog(log, ledger.day, `${discovery.name} on ${body.name}. ${discovery.effectText}.`, wonder ? 'wonder' : 'find', discovery.rarity);
   // Each find gets its moment: one that lands while another is still showing waits its turn.
@@ -241,10 +255,12 @@ export function applyDiscovery(expedition, body, discovery, x, y) {
 
 function revealNearest(expedition, x, y, count) {
   const hidden = expedition.sector.bodies.filter((b) => !b.charted).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
-  for (const body of hidden.slice(0, count)) {
+  const revealed = hidden.slice(0, count);
+  for (const body of revealed) {
     body.charted = true;
     expedition.flashes.push({ x: body.x, y: body.y, t: 0, bodyId: body.id });
   }
+  return revealed.length;
 }
 
 function deepScan(expedition, body) {

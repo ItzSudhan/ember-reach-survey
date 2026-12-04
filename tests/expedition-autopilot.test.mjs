@@ -71,6 +71,15 @@ for (const seed of [1, 2, 3, 7, 42, 'reach']) {
   applyDiscovery(e, buoy, discoveryById('survey-buoy'), buoy.x, buoy.y);
   check(e.sector.bodies.filter((b) => !b.charted).length === hiddenBefore - 5, 'survey buoy charts 5 hidden bodies');
   check(e.log.entries.some((l) => l.text.includes('Veil Lens Relic')), 'finds are written in the log');
+  // Each find keeps what it actually gave, for the results screen's turning points.
+  const gains = Object.fromEntries(e.found.map((f) => [f.id, f.gain]));
+  check(gains['comet-ice'].fuel === 30, 'comet ice records +30 fuel');
+  check(gains['veil-lens'].veil === true, 'the lens records the Veil opening');
+  check(gains['survey-buoy'].reveal === 5, 'the buoy records 5 bodies charted');
+  const full = createExpedition(9);
+  const comet2 = full.sector.bodies.find((b) => b.discoveryId === 'comet-ice');
+  applyDiscovery(full, comet2, discoveryById('comet-ice'), comet2.x, comet2.y);
+  check(full.found[0].gain.fuel === 0, 'a full tank records no fuel gained');
 }
 
 // 3b. The callout carries the range before and after the find (the chart draws both rings), and

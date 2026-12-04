@@ -249,7 +249,7 @@ export function drawResults(ctx, expedition, time) {
   drawSectorPlate(ctx, expedition, { x: 446, y: 112, w: 804, h: 380 }, time, { detail: true });
 
   drawPanel(ctx, 20, 520, 830, 236, `FINDS  ${expedition.found.length} / ${DISCOVERY_COUNT}`);
-  drawLogPanel(ctx, expedition.log, 866, 520, 394, 236);
+  if (!drawTurningPoints(ctx, expedition, 866, 520, 394, 236)) drawLogPanel(ctx, expedition.log, 866, 520, 394, 236);
   ctx.save();
   const finds = expedition.found.map((f) => ({ f, d: discoveryById(f.id) })).sort((a, b) => RARITY[b.d.rarity].rank - RARITY[a.d.rarity].rank);
   finds.slice(0, 14).forEach(({ f, d }, i) => {
@@ -277,4 +277,64 @@ export function drawResults(ctx, expedition, time) {
   }
   ctx.restore();
   drawControlsStrip(ctx, 'ENTER new expedition on the next sector  ·  R fly this sector again  ·  C codex');
+}
+
+/** Short words for what a find gave, e.g. "+30 FUEL · SCAN +90". */
+function gainTag(gain) {
+  const parts = [];
+  if (gain.veil) parts.push('VEIL OPENED');
+  if (gain.tank) parts.push(`TANK +${gain.tank}`);
+  if (gain.fuel) parts.push(`+${gain.fuel} FUEL`);
+  if (gain.hull) parts.push(`+${gain.hull} HULL`);
+  if (gain.scan) parts.push(`SCAN +${gain.scan}`);
+  if (gain.reveal) parts.push(`${gain.reveal} CHARTED`);
+  if (gain.days) parts.push(`${gain.days} DAYS BACK`);
+  return parts.join(' · ');
+}
+
+/**
+ * The finds that changed the voyage (fuel, hull, range, the Veil, the chart) in day order,
+ * with the day the contract was met and the sum of what the finds paid back.
+ * Returns false when no find changed anything, so the caller shows the log instead.
+ */
+function drawTurningPoints(ctx, expedition, x, y, w, h) {
+  const rows = expedition.found
+    .filter((f) => f.gain && gainTag(f.gain))
+    .map((f) => ({ day: f.day, d: discoveryById(f.id), tag: gainTag(f.gain) }));
+  if (rows.length === 0) return false;
+  const met = expedition.log.entries.find((e) => e.text.startsWith('Contract met'));
+  if (met) rows.push({ day: met.day + 0.01, contract: true, tag: `${CONTRACT_WONDERS} OF ${CONTRACT_WONDERS}` });
+  rows.sort((a, b) => a.day - b.day);
+  const total = { fuel: 0, hull: 0, reveal: 0 };
+  for (const f of expedition.found) for (const k of Object.keys(total)) total[k] += f.gain?.[k] ?? 0;
+
+  drawPanel(ctx, x, y, w, h, 'FINDS THAT CHANGED THE ROUTE');
+  ctx.save();
+  const shown = rows.slice(0, 7);
+  shown.forEach((r, i) => {
+    const ry = y + 34 + i * 25;
+    ctx.font = font(11, { bold: true, mono: true });
+    ctx.fillStyle = INK.goldDim;
+    ctx.fillText(`D${String(Math.floor(r.day)).padStart(2, '0')}`, x + 14, ry);
+    ctx.font = font(12, { bold: true, mono: true });
+    ctx.textAlign = 'right';
+    ctx.fillStyle = r.contract ? RARITY.legendary.color : INK.good;
+    ctx.fillText(r.tag, x + w - 14, ry);
+    const tagW = ctx.measureText(r.tag).width;
+    ctx.textAlign = 'left';
+    const name = r.contract ? 'Contract met' : r.d.name;
+    const room = w - 48 - 14 - tagW - 12;
+    let size = 14;
+    ctx.font = font(size, { bold: true, italic: true });
+    while (size > 10 && ctx.measureText(name).width > room) ctx.font = font(--size, { bold: true, italic: true });
+    ctx.fillStyle = r.contract ? RARITY.legendary.color : RARITY[r.d.rarity].color;
+    ctx.fillText(name, x + 48, ry);
+  });
+  ctx.font = font(12, { italic: true });
+  ctx.fillStyle = INK.creamDim;
+  const more = rows.length > shown.length ? ` (+${rows.length - shown.length} more)` : '';
+  const paid = [total.fuel && `${total.fuel} fuel`, total.hull && `${total.hull} hull`, total.reveal && `${total.reveal} worlds charted`].filter(Boolean).join(', ');
+  ctx.fillText(paid ? `Finds paid back ${paid}.${more}` : more.trim(), x + 14, y + h - 14);
+  ctx.restore();
+  return true;
 }
