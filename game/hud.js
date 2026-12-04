@@ -130,6 +130,11 @@ function drawLedgerPanel(ctx, expedition, x, y, w, h) {
   ctx.font = font(12, { bold: true });
   ctx.fillStyle = INK.goldDim;
   ctx.fillText('WAY HOME TO BEACON HOLLOW', x + 14, y + 28);
+  if (!expedition.docked?.home && expedition.mode === 'flight') {
+    ctx.textAlign = 'right';
+    ctx.fillText('[G] PLOT', x + w - 14, y + 28);
+    ctx.textAlign = 'left';
+  }
   ctx.font = font(13, { bold: true, mono: true });
   if (expedition.docked?.home) {
     // Already home: nothing to price, only how long the contract has left to run.
@@ -502,7 +507,7 @@ export function drawControlsStrip(ctx, text) {
   ctx.restore();
 }
 
-export const FLIGHT_CONTROLS = 'CLICK plot course  ·  SHIFT+CLICK add a stop  ·  SPACE engage  ·  F burn/drift  ·  W A S D thrust  ·  E scan  ·  L land  ·  R refuel  ·  M chart  ·  C codex  ·  H help';
+export const FLIGHT_CONTROLS = 'CLICK plot course  ·  SHIFT+CLICK add a stop  ·  SPACE engage  ·  F burn/drift  ·  W A S D thrust  ·  E scan  ·  L land  ·  R refuel  ·  G home  ·  M chart  ·  C codex  ·  H help';
 
 /** Draws the whole flight HUD over the chart. */
 export function drawFlightHud(ctx, expedition, camera, time) {

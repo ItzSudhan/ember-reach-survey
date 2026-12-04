@@ -297,6 +297,14 @@ function handleInput() {
       case 'KeyR': refuelAndRepair(exp, { explain: true }); break;
       case 'KeyB': buyRumour(exp); break;
       case 'KeyU': fitTank(exp); break;
+      case 'KeyG': {
+        // The way home in one key: plotted now, or with SHIFT the voyage's last stop.
+        if (exp.docked?.home || exp.mode !== 'flight') break;
+        const home = { body: exp.sector.home };
+        if (input.shiftHeld()) queueStop(exp, home);
+        else selectTarget(exp, home);
+        break;
+      }
       case 'Enter': fileSurvey(exp); break;
       case 'Escape': clearTarget(exp); break;
       default: break;
