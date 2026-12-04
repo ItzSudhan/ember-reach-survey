@@ -1,7 +1,7 @@
 // Sound, made on the fly with Web Audio (no sound files): a low ambient pad for the dark
 // between stars, an engine hum that follows the flame, a rising ping for each scan, a chime
-// for each find (longer for rarer ones), a bell on docking, a buzz for hull damage and a
-// chord when the survey ends.
+// for each find (longer for rarer ones), a bell on docking, coins for a job paid, a tick when
+// the pointer finds a world, a buzz for hull damage and a chord when the survey ends.
 
 const RARITY_NOTES = { common: [660], uncommon: [660, 880], rare: [523, 784, 1046], legendary: [392, 587, 784, 1175] };
 const PAD_VOLUME = 0.035;
@@ -109,6 +109,15 @@ export function createSoundBoard() {
         break;
       case 'pickup':
         tone(990, 0, 0.25, 'triangle', 0.08);
+        break;
+      case 'job':
+        // A survey job paid: two bright coins.
+        tone(1046, 0, 0.18, 'triangle', 0.07);
+        tone(1568, 0.09, 0.32, 'triangle', 0.06);
+        break;
+      case 'hover':
+        // The pointer finds a world and its price: the faintest tick.
+        tone(1760, 0, 0.06, 'sine', 0.015);
         break;
       case 'end':
         [262, 330, 392, 523].forEach((f) => tone(f, 0, 1.6, 'triangle', 0.05));

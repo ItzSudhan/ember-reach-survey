@@ -101,7 +101,7 @@ export function takeJob(expedition) {
   }
   expedition.job = offer;
   writeLog(expedition.log, ledger.day, `Job taken at ${offer.stationName}: read the ${offer.starName} system for ${offer.pay}₡.`, 'info');
-  expedition.events.push({ type: 'echo', strong: false });
+  expedition.events.push({ type: 'pickup' });
   return true;
 }
 
@@ -113,7 +113,7 @@ export function settleJob(expedition, body) {
   writeLog(expedition.log, expedition.ledger.day, `Job done: ${job.starName} read for ${job.stationName}, +${job.pay}₡.`, 'fuel');
   expedition.job = null;
   expedition.jobsDone += 1;
-  expedition.events.push({ type: 'pickup' });
+  expedition.events.push({ type: 'job' });
   return true;
 }
 

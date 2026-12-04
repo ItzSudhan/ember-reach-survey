@@ -33,6 +33,7 @@ const game = {
   frozen: false,
   strain: 0, // 0..1: how hard a hazard is shaking the LARK right now
   newBest: false, // the survey just filed beat this browser's best on the sector
+  hoverId: null, // the world whose price the pointer shows now (a tick sounds when it changes)
   view: null, // which screen was drawn last (title, flight, surface, result), to fade on a change
   fade: 0, // 1 → 0: a dark veil lifting off a screen just entered
   resultAt: 0, // game.time when the results opened, for their count-up
@@ -167,9 +168,13 @@ function drawPlateHover(exp) {
  */
 function drawHover(exp) {
   const m = input.mouse;
-  if (overHud(m)) return;
-  const hit = bodyAt(m);
-  if (!hit || hit.body === exp.target?.body || hit.body === exp.course?.plan.target.body || exp.docked === hit.body) return;
+  const hit = overHud(m) ? null : bodyAt(m);
+  const shown = hit && hit.body !== exp.target?.body && hit.body !== exp.course?.plan.target.body && exp.docked !== hit.body;
+  // A faint tick each time the pointer comes to a new world's price.
+  const id = shown ? hit.body.id : null;
+  if (id !== game.hoverId && id !== null) sound.play({ type: 'hover' });
+  game.hoverId = id;
+  if (!shown) return;
   const b = hit.body;
   const p = hit.marker ?? worldToScreen(game.camera, b.x, b.y);
   drawPriceRing(exp, b, p, hit.marker ? 16 : bodyScreenRadius(b, game.camera.zoom) + 10);
