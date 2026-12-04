@@ -12,7 +12,7 @@ import { drawShip } from './ship-painter.js';
 import { drawBody, hexAlpha } from './planet-painter.js';
 
 export const HOW_TO_PLAY = [
-  ['PLOT', 'Point at a world to see its fuel price; click it (or a station, a point, an edge chevron, a star on the sector chart M). The planner prices the trip before you commit: fuel, days, hull lost to hazards, and whether you could still get home.'],
+  ['PLOT', 'Point at a world to see its fuel price; click it (or a station, a point, an edge chevron, a star on the sector chart M). The planner prices the trip before you commit: fuel, days, hull lost to hazards, and whether you could still get home. SHIFT+CLICK chains stops into a voyage priced end to end.'],
   ['BURN OR DRIFT', 'BURN is fast and thirsty, DRIFT slow and frugal. F switches, SPACE engages. The two rings round the LARK show how far the tank reaches in each.'],
   ['SCAN', 'E sends a pulse. The wave charts what it touches; worlds inside the inner ring give up their hidden trait and their discovery. A plain world may hear an ECHO: a teal wedge where an unread find lies.'],
   ['DISCOVER', 'Finds change the next move: comet ice and gas skims refill the tank and widen the range ring, buoys and arks chart hidden worlds, the Veil Lens opens the nebula wall. The codex (C) tells where the rest lie and what each would pay.'],
@@ -229,7 +229,7 @@ export function drawChartOverlay(ctx, expedition, time) {
   ctx.restore();
   drawPanel(ctx, 20, 66, 1240, 700, null);
   drawSectorPlate(ctx, expedition, CHART_PLATE, time, { detail: true });
-  drawControlsStrip(ctx, 'CLICK a star, station or point to plot a course  ·  M or ESC return  ·  orange: route flown  ·  dashed line: course plotted  ·  dashed ring: range  ·  teal wedge: echo');
+  drawControlsStrip(ctx, 'CLICK a star, station or point to plot  ·  SHIFT+CLICK add a stop  ·  M or ESC return  ·  orange: route flown  ·  dashed: course plotted  ·  ring: range  ·  teal: echo');
 }
 
 /** Where the sector chart (M) draws its plate: main.js turns clicks on it into courses. */

@@ -6,7 +6,7 @@ import { generateSector, bodyById, tierOfX } from './sector-generator.js';
 import { advanceOrbits } from './orbital-drift.js';
 import { createShip, applyManualThrust, integrateDrift, recordTrail, shipSpeed } from './thrust-model.js';
 import { createLedger, START_FUEL, START_HULL, spendFuel, addFuel, raiseTank, damageHull, repairHull, passDays, earnCredits, fuelPercent } from './fuel-ledger.js';
-import { planBothModes, engageCourse, stepCourse, SECONDS_PER_DAY, DRIVE_MODES, STORM_DPS, VEIL_DPS, planRoute, rangeFor } from './route-planner.js';
+import { planBothModes, planVoyage, engageCourse, stepCourse, SECONDS_PER_DAY, DRIVE_MODES, STORM_DPS, VEIL_DPS, MAX_STOPS, planRoute, rangeFor } from './route-planner.js';
 import { firePulse, stepPulses, readBody, scanRanges, listenForEcho, rememberEcho, SCAN_DAYS } from './scanner.js';
 import { createLog, writeLog } from './captains-log.js';
 import { discoveryById, isWonder, RARITY, DISCOVERY_COUNT, CONTRACT_WONDERS } from './discovery-table.js';
@@ -31,6 +31,8 @@ export function createExpedition(seed) {
     driveMode: 'burn',
     target: null,
     plan: null,
+    stops: [], // a voyage: targets queued after the current one, flown in turn
+    voyage: null, // the whole voyage priced in each mode, while stops are queued
     course: null,
     pulses: [],
     scanCooldown: 0,
@@ -84,26 +86,65 @@ export function routeHome(expedition) {
 
 // ---- player actions -----------------------------------------------------------------------
 
-/** Points the planner at a body or a spot on the chart and prices both drive modes. */
+/** Points the planner at a body or a spot on the chart and prices both drive modes. A new target drops any voyage. */
 export function selectTarget(expedition, target) {
   if (expedition.mode !== 'flight' || expedition.ending) return;
   expedition.target = target;
   expedition.plan = planBothModes(expedition, target);
+  expedition.stops = [];
+  expedition.voyage = null;
 }
 
 export function clearTarget(expedition) {
   expedition.target = null;
   expedition.plan = null;
+  expedition.stops = [];
+  expedition.voyage = null;
+}
+
+/**
+ * Adds a stop to the voyage (shift-click): flown after the current target and any stops before
+ * it. With nothing plotted yet it simply plots. Returns false when the voyage is full.
+ */
+export function queueStop(expedition, target) {
+  if (expedition.mode !== 'flight' || expedition.ending) return false;
+  if (!expedition.target) {
+    selectTarget(expedition, target);
+    return true;
+  }
+  if (expedition.stops.length >= MAX_STOPS) return false;
+  expedition.stops.push(target);
+  refreshVoyage(expedition);
+  return true;
+}
+
+/**
+ * Re-prices the voyage in both modes: from the ship through the target and every stop, or,
+ * under way, from where the course will end, against the fuel it will leave.
+ */
+function refreshVoyage(expedition) {
+  if (expedition.stops.length === 0) {
+    expedition.voyage = null;
+    return;
+  }
+  const { course, ledger } = expedition;
+  const from = course
+    ? { x: course.toX, y: course.toY, day: course.plan.arriveDay, fuel: ledger.fuel - (course.length - course.travelled) * DRIVE_MODES[course.mode].fuelPerUnit, hull: ledger.hull }
+    : null;
+  const targets = course ? expedition.stops : [expedition.target, ...expedition.stops];
+  expedition.voyage = { burn: planVoyage(expedition, targets, 'burn', from), drift: planVoyage(expedition, targets, 'drift', from) };
 }
 
 export function toggleDriveMode(expedition) {
   expedition.driveMode = expedition.driveMode === 'burn' ? 'drift' : 'burn';
   if (expedition.target) expedition.plan = planBothModes(expedition, expedition.target);
+  refreshVoyage(expedition);
 }
 
 export function setDriveMode(expedition, mode) {
   expedition.driveMode = mode;
   if (expedition.target) expedition.plan = planBothModes(expedition, expedition.target);
+  refreshVoyage(expedition);
 }
 
 /** Commits to the priced route in the chosen mode. */
@@ -345,7 +386,16 @@ function stepFlight(expedition, dt, controls) {
       // Arrived: hold station at the stand-off the planner chose (outside a star's heat) until the pilot moves.
       if (body) expedition.hold = { bodyId: body.id, dx: ship.x - body.x, dy: ship.y - body.y };
       expedition.events.push({ type: 'arrive' });
-      clearTarget(expedition);
+      if (expedition.stops.length > 0) {
+        // On a voyage the next stop is plotted at once; SPACE flies on when the pilot is ready.
+        const next = expedition.stops.shift();
+        expedition.target = next;
+        expedition.plan = planBothModes(expedition, next);
+        const more = expedition.stops.length;
+        writeLog(expedition.log, ledger.day, `Next stop: ${next.body ? next.body.name : 'a plotted point'}${more ? ` (${more} more after)` : ''}.`, 'info');
+      } else {
+        clearTarget(expedition);
+      }
     } else if (result === 'dry') {
       writeLog(expedition.log, ledger.day, 'Tanks dry mid-course. Drifting.', 'warn');
     }
@@ -377,6 +427,7 @@ function stepFlight(expedition, dt, controls) {
     }
   });
   if (expedition.target && !expedition.course) expedition.plan = planBothModes(expedition, expedition.target);
+  refreshVoyage(expedition);
   findNeighbours(expedition);
   checkEnding(expedition, dt);
 }

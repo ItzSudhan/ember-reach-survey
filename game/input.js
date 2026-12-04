@@ -23,7 +23,7 @@ export function createInput(canvas, frame) {
   window.addEventListener('blur', () => held.clear());
   canvas.addEventListener('mousedown', (ev) => {
     const p = toFrame(ev);
-    clicks.push({ ...p, button: ev.button });
+    clicks.push({ ...p, button: ev.button, shift: ev.shiftKey });
   });
   canvas.addEventListener('mousemove', (ev) => Object.assign(mouse, toFrame(ev)));
   canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());

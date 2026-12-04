@@ -82,24 +82,27 @@ function travelSeconds(dist, spec) {
 /**
  * Prices a course from the ship to a body (aiming where it will be on arrival) or to a point.
  * Returns the aim point, distance, fuel, days, hazards, hull and whether the tank reaches it.
+ * `from` ({ x, y, day, fuel, hull }) prices a later leg of a voyage instead, from where and
+ * when the leg before it ends, against what the tank and hull will hold by then.
  */
-export function planRoute(expedition, target, mode) {
-  const { ship, sector, ledger } = expedition;
+export function planRoute(expedition, target, mode, from = null) {
+  const { sector, ledger } = expedition;
+  const start = from ?? { x: expedition.ship.x, y: expedition.ship.y, day: ledger.day, fuel: ledger.fuel, hull: ledger.hull };
   const spec = DRIVE_MODES[mode];
-  let aim = target.body ? interceptPoint(sector, target.body, ship.x, ship.y, ledger.day, spec.speed, SECONDS_PER_DAY) : { x: target.x, y: target.y };
+  let aim = target.body ? interceptPoint(sector, target.body, start.x, start.y, start.day, spec.speed, SECONDS_PER_DAY) : { x: target.x, y: target.y };
   if (target.body) {
     // Stop at orbit distance, not inside the planet.
     const hot = target.body.kind === 'star' || target.body.kind === 'pulsar';
     const stand = target.body.radius + (hot ? 95 : 34);
-    const dx = aim.x - ship.x;
-    const dy = aim.y - ship.y;
+    const dx = aim.x - start.x;
+    const dy = aim.y - start.y;
     const d = Math.hypot(dx, dy);
     if (d > stand) aim = { x: aim.x - (dx / d) * stand, y: aim.y - (dy / d) * stand, day: aim.day };
   }
-  const distance = Math.hypot(aim.x - ship.x, aim.y - ship.y);
+  const distance = Math.hypot(aim.x - start.x, aim.y - start.y);
   const fuel = distance * spec.fuelPerUnit;
   const days = travelSeconds(distance, spec) / SECONDS_PER_DAY;
-  const hazards = hazardsOnLine(sector, ship.x, ship.y, aim.x, aim.y, mode, expedition.veilOpen);
+  const hazards = hazardsOnLine(sector, start.x, start.y, aim.x, aim.y, mode, expedition.veilOpen);
   const hull = hazards.reduce((sum, h) => sum + h.hull, 0);
   return {
     mode,
@@ -108,12 +111,45 @@ export function planRoute(expedition, target, mode) {
     distance,
     fuel,
     days,
-    arriveDay: ledger.day + days,
+    arriveDay: start.day + days,
     hazards,
     hull,
-    reachable: fuel <= ledger.fuel + 0.01,
-    late: ledger.day + days > ledger.dayLimit,
-    fatal: hull >= ledger.hull,
+    reachable: fuel <= start.fuel + 0.01,
+    late: start.day + days > ledger.dayLimit,
+    fatal: hull >= start.hull,
+  };
+}
+
+/** The most stops a voyage can queue after its first. */
+export const MAX_STOPS = 4;
+
+/**
+ * Prices a voyage: the targets flown one after another in one mode, each leg from where the
+ * one before it ends. `from` starts it somewhere other than the ship (the end of a course under
+ * way). Returns the legs, the totals, the tank left at the end and the DRIFT leg home from there.
+ */
+export function planVoyage(expedition, targets, mode, from = null) {
+  const { ledger, sector } = expedition;
+  let at = from ?? { x: expedition.ship.x, y: expedition.ship.y, day: ledger.day, fuel: ledger.fuel, hull: ledger.hull };
+  const legs = [];
+  for (const target of targets) {
+    const leg = planRoute(expedition, target, mode, at);
+    legs.push(leg);
+    at = { x: leg.aim.x, y: leg.aim.y, day: leg.arriveDay, fuel: at.fuel - leg.fuel, hull: at.hull - leg.hull };
+  }
+  const home = sector.home;
+  const homeFuel = Math.hypot(home.x - at.x, home.y - at.y) * DRIVE_MODES.drift.fuelPerUnit;
+  return {
+    mode,
+    legs,
+    fuel: legs.reduce((s, l) => s + l.fuel, 0),
+    days: legs.reduce((s, l) => s + l.days, 0),
+    hull: legs.reduce((s, l) => s + l.hull, 0),
+    endDay: at.day,
+    fuelLeft: at.fuel,
+    reachable: legs.every((l) => l.reachable),
+    late: at.day > ledger.dayLimit,
+    home: { fuel: homeFuel, enough: at.fuel >= homeFuel },
   };
 }
 

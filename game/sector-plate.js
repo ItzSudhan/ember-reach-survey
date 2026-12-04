@@ -234,6 +234,32 @@ export function drawSectorPlate(ctx, expedition, rect, time, { detail = false, r
       ctx.beginPath();
       ctx.arc(ap.x, ap.y, detail ? 7 : 3.5, 0, Math.PI * 2);
       ctx.stroke();
+      // A voyage's further stops, stop to stop, numbered on the chart overlay.
+      const voyage = expedition.voyage?.[plan.mode];
+      if (voyage) {
+        let from = ap;
+        (expedition.course ? voyage.legs : voyage.legs.slice(1)).forEach((leg, i) => {
+          const lp = P(leg.aim.x, leg.aim.y);
+          ctx.strokeStyle = hexAlpha(leg.reachable && !leg.late ? color : INK.warn, 0.8);
+          ctx.setLineDash(detail ? [4, 4] : [2, 2]);
+          ctx.beginPath();
+          ctx.moveTo(from.x, from.y);
+          ctx.lineTo(lp.x, lp.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.arc(lp.x, lp.y, detail ? 7 : 3.5, 0, Math.PI * 2);
+          ctx.stroke();
+          if (detail) {
+            ctx.font = font(10, { bold: true, mono: true });
+            ctx.fillStyle = ctx.strokeStyle;
+            ctx.textAlign = 'center';
+            ctx.fillText(String(i + 2), lp.x, lp.y - 10);
+            ctx.textAlign = 'left';
+          }
+          from = lp;
+        });
+      }
     }
     ctx.strokeStyle = hexAlpha(INK.burn, 0.7);
     ctx.setLineDash([3, 3]);

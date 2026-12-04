@@ -2,12 +2,12 @@
 // Checks the sector, the fuel and day accounting, discoveries and their effects, and that
 // every run reaches a scored ending. Run: node tests/expedition-autopilot.test.mjs
 import assert from 'node:assert/strict';
-import { createExpedition, selectTarget, engage, scan, stepExpedition, applyDiscovery, wondersFound, STRANDED_GRACE, GRADES } from '../game/expedition.js';
+import { createExpedition, selectTarget, queueStop, engage, scan, stepExpedition, applyDiscovery, wondersFound, STRANDED_GRACE, GRADES } from '../game/expedition.js';
 import { buyRumour, rumourPrice, fitTank, tankPrice } from '../game/station-trade.js';
 import { listenForEcho, ECHO_SPREAD } from '../game/scanner.js';
 import { createCaptain, runCaptain } from '../game/autopilot-captain.js';
 import { DISCOVERIES, discoveryById } from '../game/discovery-table.js';
-import { planRoute, DRIVE_MODES, rangeFor, homeLegAfter } from '../game/route-planner.js';
+import { planRoute, DRIVE_MODES, rangeFor, homeLegAfter, MAX_STOPS } from '../game/route-planner.js';
 
 let checks = 0;
 const check = (cond, msg) => {
@@ -234,6 +234,41 @@ for (const seed of [1, 2, 3, 7, 42, 'reach']) {
   check(scan(saved), 'a dry ship can still scan');
   for (let t = 0; t < 2; t += 1 / 30) stepExpedition(saved, 1 / 30, idle);
   check(!saved.ending && saved.ledger.fuel >= 29 && saved.strandedClock === 0, 'a last scan reads the comet and the tank refills');
+}
+
+// 3h. A voyage: shift-clicked stops chain into legs, each priced from where the last one ends,
+// and on arrival the next stop is plotted, ready for SPACE.
+{
+  const idle = { thrust: false, retro: false, left: false, right: false };
+  const e = createExpedition(12);
+  const home = e.sector.home;
+  const near = e.sector.bodies
+    .filter((b) => b.kind !== 'star' && b.kind !== 'pulsar' && b.kind !== 'station')
+    .sort((a, b) => Math.hypot(a.x - home.x, a.y - home.y) - Math.hypot(b.x - home.x, b.y - home.y))
+    .slice(0, 3);
+  check(queueStop(e, { body: near[0] }) && e.target?.body === near[0] && e.stops.length === 0, 'a first shift-click just plots');
+  queueStop(e, { body: near[1] });
+  queueStop(e, { body: near[2] });
+  const v = e.voyage.burn;
+  check(v.legs.length === 3 && e.stops.length === 2, 'three legs priced');
+  const gap = Math.hypot(v.legs[1].aim.x - v.legs[0].aim.x, v.legs[1].aim.y - v.legs[0].aim.y);
+  check(Math.abs(v.legs[1].distance - gap) < 1e-6, 'the second leg starts where the first ends');
+  check(Math.abs(v.fuel - v.legs.reduce((s, l) => s + l.fuel, 0)) < 1e-9 && Math.abs(v.fuelLeft - (e.ledger.fuel - v.fuel)) < 1e-9, 'totals and the tank left add up');
+  check(Math.abs(v.legs[2].arriveDay - v.endDay) < 1e-9 && v.endDay > v.legs[0].arriveDay, 'days run on leg to leg');
+  engage(e);
+  let guard = 0;
+  while (e.course && guard++ < 20000) stepExpedition(e, 1 / 30, idle);
+  check(e.target?.body === near[1] && e.stops.length === 1 && e.plan, 'arriving plots the next stop');
+  check(e.log.entries.some((l) => l.text.startsWith('Next stop:')), 'and the log says so');
+  engage(e);
+  guard = 0;
+  while (e.course && guard++ < 20000) stepExpedition(e, 1 / 30, idle);
+  stepExpedition(e, 1 / 30, idle);
+  check(e.target?.body === near[2] && e.stops.length === 0 && e.voyage === null, 'the last stop is a plain course');
+  for (let i = 0; i < MAX_STOPS + 2; i++) queueStop(e, { body: near[i % 3] });
+  check(e.stops.length === MAX_STOPS, `a voyage holds at most ${MAX_STOPS} more stops`);
+  selectTarget(e, { body: near[0] });
+  check(e.stops.length === 0 && e.voyage === null, 'a plain click drops the voyage');
 }
 
 // 3c. The planner prices the leg home from the end of a course against the tank left there.

@@ -190,8 +190,19 @@ function drawRouteCard(ctx, expedition, x, y, w, h) {
     ctx.fillStyle = course.mode === 'burn' ? INK.burn : INK.drift;
     ctx.fillRect(x + 14, y + 114, (w - 28) * f, 8);
     ctx.font = font(12, { bold: true });
-    ctx.fillStyle = INK.goldDim;
-    ctx.fillText('ANY THRUST KEY TAKES THE HELM', x + 14, y + 145);
+    const next = expedition.stops[0];
+    if (next) {
+      // On a voyage: where it goes after this, and whether the tank sees the whole of it through.
+      const v = expedition.voyage?.[course.mode];
+      ctx.fillStyle = v && v.reachable && !v.late ? INK.cream : INK.warn;
+      const more = expedition.stops.length > 1 ? `  +${expedition.stops.length - 1} MORE` : '';
+      ctx.fillText(`THEN ${(next.body ? next.body.name : 'A POINT').toUpperCase()}${more}`, x + 14, y + 140);
+      ctx.fillStyle = INK.goldDim;
+      ctx.fillText(v ? `VOYAGE ENDS DAY ${Math.floor(v.endDay)}  ·  TANK ${Math.max(0, Math.round(v.fuelLeft))}` : '', x + 14, y + 157);
+    } else {
+      ctx.fillStyle = INK.goldDim;
+      ctx.fillText('ANY THRUST KEY TAKES THE HELM', x + 14, y + 145);
+    }
     ctx.restore();
     return;
   }
@@ -230,6 +241,20 @@ function drawRouteCard(ctx, expedition, x, y, w, h) {
   });
   const p = plan[expedition.driveMode];
   ctx.font = font(12, { bold: true });
+  const voyage = expedition.voyage?.[expedition.driveMode];
+  if (voyage) {
+    // A voyage of several stops: its totals in the chosen drive, and the leg home from its end.
+    const ok = voyage.reachable && !voyage.late;
+    ctx.fillStyle = ok ? INK.good : INK.warn;
+    const lack = !voyage.reachable ? '  ·  SHORT OF FUEL' : voyage.late ? '  ·  PAST DAY 45' : '';
+    ctx.fillText(`VOYAGE OF ${voyage.legs.length}: −${Math.round(voyage.fuel)} FUEL  ·  ${voyage.days.toFixed(1)} D${lack}`, x + 14, y + 128);
+    ctx.fillStyle = ok && voyage.home.enough ? INK.creamDim : INK.warn;
+    ctx.fillText(`TANK AT THE END ${Math.max(0, Math.round(voyage.fuelLeft))}  ·  ${voyage.home.enough ? '✓' : '✗'} HOME ${Math.ceil(voyage.home.fuel)}`, x + 14, y + 146);
+    ctx.fillStyle = INK.goldDim;
+    ctx.fillText('[SPACE] ENGAGE   [ESC] DROP THE VOYAGE', x + 14, y + h - 14);
+    ctx.restore();
+    return;
+  }
   const strands = p.reachable && target !== expedition.sector.home && !homeLegAfter(expedition, p).enough;
   ctx.fillStyle = p.reachable ? (p.late ? INK.warn : strands ? INK.gold : INK.good) : INK.warn;
   ctx.fillText(p.reachable ? (p.late ? 'ARRIVES AFTER DAY 45' : `TANK AFTER: ${Math.round(expedition.ledger.fuel - p.fuel)} FUEL`) : 'OUT OF RANGE: NOT ENOUGH FUEL', x + 14, y + 128);
@@ -347,11 +372,14 @@ function contextPrompt(expedition) {
   if (docked?.home && expedition.plan) return { text: 'DOCKED AT BEACON HOLLOW  ·  [SPACE] CAST OFF ON THE PLOTTED COURSE', color: INK.good };
   if (docked?.home) return { text: 'DOCKED AT BEACON HOLLOW  ·  FREE REFIT [R]  ·  CLICK A WORLD TO PLOT A COURSE', color: INK.good };
   if (docked) return { text: `DOCKED AT ${docked.name.toUpperCase()}  ·  [R] REFUEL ${docked.fuelPrice}₡ & REPAIR ${docked.repairPrice}₡ PER POINT`, color: INK.good };
-  if (orbiting?.landable && ledger.fuel < LANDING_FUEL) return { text: `ORBITING ${orbiting.name.toUpperCase()}  ·  LANDING NEEDS ${LANDING_FUEL} FUEL  ·  [E] SCAN`, color: INK.warn };
-  if (orbiting?.landable) return { text: `ORBITING ${orbiting.name.toUpperCase()}  ·  [L] LAND THE ROVER  ·  [E] SCAN`, color: INK.scan };
-  if (orbiting) return { text: `ORBITING ${orbiting.name.toUpperCase()}  ·  [E] SCAN`, color: INK.scan };
+  // A course already plotted onward (the next stop of a voyage, say) goes at the end of the line.
+  const next = !expedition.course && expedition.target;
+  const onward = next ? `  ·  [SPACE] ON TO ${(next.body ? next.body.name : 'THE POINT').toUpperCase()}` : '';
+  if (orbiting?.landable && ledger.fuel < LANDING_FUEL) return { text: `ORBITING ${orbiting.name.toUpperCase()}  ·  LANDING NEEDS ${LANDING_FUEL} FUEL  ·  [E] SCAN${onward}`, color: INK.warn };
+  if (orbiting?.landable) return { text: `ORBITING ${orbiting.name.toUpperCase()}  ·  [L] LAND${onward ? '' : ' THE ROVER'}  ·  [E] SCAN${onward}`, color: INK.scan };
+  if (orbiting) return { text: `ORBITING ${orbiting.name.toUpperCase()}  ·  [E] SCAN${onward}`, color: INK.scan };
   const held = expedition.hold && expedition.sector.bodies.find((b) => b.id === expedition.hold.bodyId);
-  if (held && !expedition.course) return { text: `HOLDING OFF ${held.name.toUpperCase()}  ·  [E] SCAN THE SYSTEM  ·  ANY THRUST KEY LETS GO`, color: INK.scan };
+  if (held && !expedition.course) return { text: `HOLDING OFF ${held.name.toUpperCase()}  ·  [E] SCAN THE SYSTEM  ·  ${onward ? onward.slice(5) : 'ANY THRUST KEY LETS GO'}`, color: INK.scan };
   if (ledger.fuel < 15) return { text: 'FUEL LOW: find a comet, skim a giant or dock at a station', color: INK.warn };
   return null;
 }
@@ -474,7 +502,7 @@ export function drawControlsStrip(ctx, text) {
   ctx.restore();
 }
 
-export const FLIGHT_CONTROLS = 'CLICK plot course  ·  SPACE engage  ·  F burn/drift  ·  W A S D thrust  ·  E scan  ·  L land  ·  R refuel  ·  M chart  ·  C codex  ·  H how to play  ·  wheel zoom';
+export const FLIGHT_CONTROLS = 'CLICK plot course  ·  SHIFT+CLICK add a stop  ·  SPACE engage  ·  F burn/drift  ·  W A S D thrust  ·  E scan  ·  L land  ·  R refuel  ·  M chart  ·  C codex  ·  H help';
 
 /** Draws the whole flight HUD over the chart. */
 export function drawFlightHud(ctx, expedition, camera, time) {

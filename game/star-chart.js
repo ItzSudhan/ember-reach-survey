@@ -624,6 +624,48 @@ function drawRoute(ctx, expedition, camera, tag) {
 }
 
 /**
+ * A voyage's later legs: thinner dashes from stop to stop past the plotted course, each stop
+ * ringed and numbered in the order it will be flown, red from the first the tank cannot reach.
+ */
+function drawVoyage(ctx, expedition, camera) {
+  const mode = expedition.course?.mode ?? expedition.driveMode;
+  const voyage = expedition.voyage?.[mode];
+  if (!voyage) return;
+  // Before casting off the first leg is the plotted course itself, drawn by drawRoute.
+  const legs = expedition.course ? voyage.legs : voyage.legs.slice(1);
+  const first = expedition.course ? expedition.course.plan.aim : voyage.legs[0].aim;
+  const color = mode === 'burn' ? INK.burn : INK.drift;
+  ctx.save();
+  let from = worldToScreen(camera, first.x, first.y);
+  legs.forEach((leg, i) => {
+    const to = worldToScreen(camera, leg.aim.x, leg.aim.y);
+    const ok = leg.reachable && !leg.late;
+    ctx.strokeStyle = hexAlpha(ok ? color : INK.warn, 0.75);
+    ctx.lineWidth = 1.8;
+    ctx.setLineDash([6, 6]);
+    ctx.lineDashOffset = -expedition.time * 20;
+    ctx.beginPath();
+    ctx.moveTo(from.x, from.y);
+    ctx.lineTo(to.x, to.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(6,10,21,0.9)';
+    ctx.beginPath();
+    ctx.arc(to.x, to.y, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = ok ? color : INK.warn;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.font = font(11, { bold: true, mono: true });
+    ctx.fillStyle = ok ? color : INK.warn;
+    ctx.textAlign = 'center';
+    ctx.fillText(String(i + 2), to.x, to.y + 4);
+    from = to;
+  });
+  ctx.restore();
+}
+
+/**
  * Echoes: each is a wedge of the chart, out from the world that heard it, where an unread find
  * lies. Sonar ripples run outward through the wedge; a strong echo (a wonder) is drawn bolder.
  */
@@ -772,6 +814,7 @@ export function drawFlightChart(ctx, expedition, camera, time, { markers = false
   drawVeilLabel(ctx, camera, sector, expedition.veilOpen);
   drawBodies(ctx, expedition, camera, time, true);
   drawFlashes(ctx, expedition, camera);
+  drawVoyage(ctx, expedition, camera);
   drawRoute(ctx, expedition, camera, tag);
   const toScreen = (x, y) => worldToScreen(camera, x, y);
   drawTrail(ctx, ship.trail, toScreen);

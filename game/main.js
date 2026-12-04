@@ -1,7 +1,7 @@
 // Boots the atlas: sizes the canvas to the window (a 1280x800 frame, letterboxed), runs the
 // loop, routes keys and clicks to the current screen (title, flight, surface, help, codex,
 // chart, result) and, with ?shot=<scene>&seed=<n>, freezes a seeded scene for screenshots.
-import { createExpedition, stepExpedition, selectTarget, clearTarget, engage, toggleDriveMode, scan, land, liftOff, fileSurvey } from './expedition.js';
+import { createExpedition, stepExpedition, selectTarget, queueStop, clearTarget, engage, toggleDriveMode, scan, land, liftOff, fileSurvey } from './expedition.js';
 import { refuelAndRepair, buyRumour, fitTank } from './station-trade.js';
 import { drawFlightHud, drawCallout, drawControlsStrip, drawTopBar, drawReadout, drawLogPanel, LAYOUT } from './hud.js';
 import { drawFlightChart, bodyScreenRadius, edgeMarkerHits } from './star-chart.js';
@@ -126,8 +126,10 @@ function clickChart(click) {
   if (click.button === 2) return clearTarget(exp);
   if (overHud(click)) return;
   const hit = bodyAt(click);
-  if (hit) selectTarget(exp, { body: hit.body });
-  else selectTarget(exp, screenToWorld(game.camera, click.x, click.y));
+  const target = hit ? { body: hit.body } : screenToWorld(game.camera, click.x, click.y);
+  // A shift-click adds a stop to the voyage instead of plotting afresh.
+  if (click.shift) queueStop(exp, target);
+  else selectTarget(exp, target);
 }
 
 /**
@@ -248,8 +250,13 @@ function handleInput() {
       if (click.button !== 0) continue;
       const pick = plateAt(click);
       if (pick) {
-        selectTarget(exp, pick.body ? { body: pick.body } : { x: pick.x, y: pick.y });
-        game.overlay = null;
+        const target = pick.body ? { body: pick.body } : { x: pick.x, y: pick.y };
+        // Shift-clicks chain a voyage stop by stop with the chart left open; a plain click plots and closes it.
+        if (click.shift) queueStop(exp, target);
+        else {
+          selectTarget(exp, target);
+          game.overlay = null;
+        }
       }
     }
     clicks.length = 0; // handled here: none of them falls through to the flight chart below
