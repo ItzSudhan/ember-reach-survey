@@ -46,11 +46,19 @@ function drawHowTo(ctx, x, y, w, h) {
 export function drawTitle(ctx, seed, time) {
   dim(ctx, 0.55);
   ctx.save();
+  // The chart behind the masthead sinks further, so the name reads clean.
+  const shade = ctx.createLinearGradient(0, 40, 0, 240);
+  shade.addColorStop(0, 'rgba(6,10,21,0.75)');
+  shade.addColorStop(0.75, 'rgba(6,10,21,0.6)');
+  shade.addColorStop(1, 'rgba(6,10,21,0)');
+  ctx.fillStyle = shade;
+  ctx.fillRect(0, 40, VIEW_W, 200);
   ctx.textAlign = 'center';
   ctx.font = font(15, { bold: true });
   ctx.fillStyle = INK.goldDim;
   ctx.fillText('A   S U R V E Y   O F   T H E   U N C H A R T E D', VIEW_W / 2, 92);
   ctx.font = font(60, { bold: true });
+  const titleW = ctx.measureText('Atlas of the Ember Reach').width;
   ctx.fillStyle = INK.cream;
   ctx.shadowColor = 'rgba(255,180,80,0.5)';
   ctx.shadowBlur = 24;
@@ -65,7 +73,8 @@ export function drawTitle(ctx, seed, time) {
   ctx.fillStyle = INK.creamDim;
   ctx.fillText('Fly the survey cutter LARK past the edge of the known chart. Every route has a price.', VIEW_W / 2, 210);
   ctx.restore();
-  drawShip(ctx, { angle: -0.25, flame: 0.9, retro: 0 }, VIEW_W / 2 - 360, 132, 64, time, 'burn');
+  // The LARK climbs in from the left, its nose clear of the first letter.
+  drawShip(ctx, { angle: -0.25, flame: 0.9, retro: 0 }, VIEW_W / 2 - titleW / 2 - 52, 136, 64, time, 'burn');
   drawHowTo(ctx, 190, 246, 900, 430);
   ctx.save();
   ctx.textAlign = 'center';
