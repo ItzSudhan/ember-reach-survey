@@ -142,10 +142,13 @@ export function drawTrail(ctx, trail, toScreen, fits = () => true) {
     ctx.font = font(11, { bold: true, italic: true });
     const w = ctx.measureText('DRIFT TRAIL').width;
     let spot = null;
-    for (const at of [0.62, 0.5, 0.74, 0.38]) {
+    for (const at of [0.62, 0.5, 0.74, 0.38, 0.86, 0.26]) {
       const q = pts[Math.floor(pts.length * at)];
       if (Math.hypot(q.x - tip.x, q.y - tip.y) < 70) continue;
-      spot = [q.x + 10, q.x - 10 - w].map((x) => ({ x, y: q.y + 4 })).find((s) => fits(s.x - 2, s.y - 11, s.x + w + 2, s.y + 3));
+      // Beside the trail, or above or below it where it runs level.
+      const spots = [{ x: q.x + 10, y: q.y + 4 }, { x: q.x - 10 - w, y: q.y + 4 }, { x: q.x - w / 2, y: q.y - 9 }, { x: q.x - w / 2, y: q.y + 17 }];
+      // (A little berth all round, so it never reads as a line of some name it sits against.)
+      spot = spots.find((s) => fits(s.x - 8, s.y - 16, s.x + w + 8, s.y + 8));
       if (spot) break;
     }
     if (spot) {

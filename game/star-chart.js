@@ -410,18 +410,25 @@ function drawBodies(ctx, expedition, camera, time, labelled) {
     // cover no other world there.
     const fx0 = p.x - r - 8 - bw;
     const fy = p.y + (stellar ? r + 18 : 4);
-    const coversDisc = (x0, x1) => discs.some((d) => d.b !== b && x0 < d.x + d.r && x1 > d.x - d.r && fy - 13 < d.y + d.r && fy + 4 > d.y - d.r);
+    const coversDisc = (x0, x1, y = fy) => discs.some((d) => d.b !== b && x0 < d.x + d.r && x1 > d.x - d.r && y - 13 < d.y + d.r && y + 4 > d.y - d.r);
     const inOpen = p.x > OPEN_CHART.x0 && p.x < OPEN_CHART.x1;
     const crowded = p.x + r + 8 + bw > OPEN_CHART.x1 || coversDisc(p.x + r + 8, p.x + r + 8 + nw);
     const flip = !shipHere && inOpen && crowded && fx0 > OPEN_CHART.x0 && !coversDisc(fx0, p.x - r - 8);
-    ctx.textAlign = shipHere ? 'center' : flip ? 'right' : 'left';
+    // Hemmed in on both sides, a plain world's name goes centred underneath it when that is clear.
+    // (Nudged back inside the open chart, so long as it still sits under the world.)
+    const ux = Math.min(Math.max(p.x, OPEN_CHART.x0 + nw / 2 + 4), OPEN_CHART.x1 - nw / 2 - 4);
+    const uy = [p.y + r + 15, p.y + r + 26].find((y) => !coversDisc(ux - nw / 2, ux + nw / 2, y));
+    const under = !shipHere && !flip && !second && inOpen && crowded && Math.abs(ux - p.x) < nw / 2 - 6 && uy !== undefined;
+    ctx.textAlign = shipHere || under ? 'center' : flip ? 'right' : 'left';
     ctx.shadowColor = 'rgba(0,0,0,0.9)';
     ctx.shadowBlur = 4;
-    const lx = shipHere ? p.x : flip ? p.x - r - 8 : p.x + r + 8;
-    const ly = p.y + (stellar ? r + 18 : shipHere ? r + 30 : 4);
+    const lx = under ? ux : shipHere ? p.x : flip ? p.x - r - 8 : p.x + r + 8;
+    const ly = under ? uy : p.y + (stellar ? r + 18 : shipHere ? r + 30 : 4);
     ctx.fillText(b.name, lx, ly);
-    const x0 = shipHere ? lx - bw / 2 : flip ? lx - bw : lx;
-    nameBlocks.push({ x0, y0: ly - 13, x1: x0 + bw, y1: ly + (jobHere ? 32 : second ? 18 : 4) });
+    const x0 = shipHere || under ? lx - bw / 2 : flip ? lx - bw : lx;
+    // (A name set under its world gets a wider berth: a label beside it would read as one phrase.)
+    const pad = under ? 14 : 0;
+    nameBlocks.push({ x0: x0 - pad, y0: ly - 13, x1: x0 + bw + pad, y1: ly + (jobHere ? 32 : second ? 18 : 4) });
     if (stellar && !b.scanned) {
       ctx.font = font(11, { bold: true });
       ctx.fillStyle = 'rgba(243,231,200,0.55)';
@@ -573,6 +580,8 @@ function namesToCome(ctx, expedition, camera) {
     const nw = ctx.measureText(b.name).width;
     // A star's name and its UNCHARTED SYSTEM line sit under it; a station's fuel line under its name.
     if (b.kind === 'star' || b.kind === 'pulsar') names.push({ x0: p.x - r, y0: p.y - r - 2, x1: p.x + r + 12 + Math.max(nw * 1.15, b.scanned ? 0 : 112), y1: p.y + r + (b.scanned ? 24 : 38) });
+    // A plain world against the HUD cards: its name goes to its left or underneath, so keep both.
+    else if (b.kind !== 'station' && p.x + r + 8 + nw > OPEN_CHART.x1) names.push({ x0: p.x - r - 8 - nw, y0: p.y - r - 2, x1: OPEN_CHART.x1, y1: p.y + r + 30 });
     else names.push({ x0: p.x - r, y0: p.y - r - 2, x1: p.x + r + 12 + Math.max(nw, b.kind === 'station' ? 96 : 0), y1: p.y + r + (b.kind === 'station' ? 24 : 20) });
   }
   ctx.restore();
@@ -988,7 +997,10 @@ export function drawFlightChart(ctx, expedition, camera, time, { markers = false
   // trail's and the drift vector's names each claim a free box in the open chart.
   if (markers) placeEdgeMarkers(ctx, expedition, camera);
   else edgeMarkers = [];
+  // The LARK and its flame are drawn last; no name may sit under them.
+  const larkBox = { x0: lark.x - 44, y0: lark.y - 28, x1: lark.x + 44, y1: lark.y + 28 };
   const claim = (x0, y0, x1, y1) => {
+    if (hitsAny([larkBox], x0, y0, x1, y1)) return false;
     if (x0 < OPEN_CHART.x0 || x1 > OPEN_CHART.x1 || y0 < OPEN_CHART.y0 || y1 > OPEN_CHART.y1) return false;
     if (overlapsBlock(x0, y0, x1, y1) || coversName(x0, y0, x1, y1)) return false;
     labelBlocks.push({ x0, y0, x1, y1 });
