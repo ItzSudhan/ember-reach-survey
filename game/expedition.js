@@ -194,6 +194,12 @@ export function engage(expedition) {
   if (!expedition.plan || expedition.mode !== 'flight' || expedition.ending) return false;
   const plan = expedition.plan[expedition.driveMode];
   if (plan.distance < 4) return false;
+  if (expedition.ledger.fuel <= 0) {
+    // With the tanks dry no course can be flown; say so once, however often SPACE is pressed.
+    const text = 'Tanks dry: no course can be flown. Scan for a fuel find, or wait for the rescue beacon.';
+    if (expedition.log.entries.at(-1)?.text !== text) writeLog(expedition.log, expedition.ledger.day, text, 'warn');
+    return false;
+  }
   engageCourse(expedition, plan);
   const where = plan.target.body ? plan.target.body.name : plan.target.name ? `the ${plan.target.name.toLowerCase()}` : 'open space';
   writeLog(expedition.log, expedition.ledger.day, `Course for ${where}: ${DRIVE_MODES[plan.mode].label}, ${Math.round(plan.fuel)} fuel, ${plan.days.toFixed(1)} days.`, plan.reachable ? 'info' : 'warn');

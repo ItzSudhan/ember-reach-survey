@@ -362,6 +362,17 @@ for (const seed of [1, 2, 3, 7, 42, 'reach']) {
   check(e.echoes.length === count, 'with every wonder read there is no lead');
 }
 
+// 3n. With the tanks dry no course engages, and pressing SPACE again does not repeat the warning.
+{
+  const e = createExpedition(12);
+  e.docked = null;
+  e.ledger.fuel = 0;
+  selectTarget(e, { x: e.ship.x + 300, y: e.ship.y });
+  const before = e.log.entries.length;
+  check(!engage(e) && !engage(e) && !e.course, 'a dry tank flies no course');
+  check(e.log.entries.length === before + 1 && e.log.entries.at(-1).text.startsWith('Tanks dry'), 'and says so once');
+}
+
 // 3m. A course plotted from an echo's edge chevron is a point that carries the echo's name.
 {
   const e = createExpedition(12);
