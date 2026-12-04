@@ -216,8 +216,13 @@ const ENDING_TITLE = {
 };
 
 /** The results screen: grade, score lines, route flown and every find. */
-export function drawResults(ctx, expedition, time, { newBest = false } = {}) {
+export function drawResults(ctx, expedition, time, { newBest = false, reveal = 1 } = {}) {
   const end = expedition.ending;
+  // `reveal` runs 0 → 1 as the screen opens: the score lines tick in one by one while the
+  // points count up, then the grade lands. A still frame (reveal 1) shows it all.
+  const clamp01 = (v) => Math.max(0, Math.min(1, v));
+  const tally = 1 - (1 - clamp01(reveal / 0.75)) ** 3;
+  const gradeIn = clamp01((reveal - 0.72) / 0.2);
   dim(ctx, 0.9);
   ctx.save();
   ctx.font = font(15, { bold: true });
@@ -234,18 +239,28 @@ export function drawResults(ctx, expedition, time, { newBest = false } = {}) {
 
   drawPanel(ctx, 20, 100, 400, 400, 'SURVEY SCORE');
   ctx.save();
-  ctx.font = font(96, { bold: true });
-  ctx.fillStyle = end.grade === 'S' || end.grade === 'A' ? RARITY.legendary.color : INK.cream;
-  ctx.fillText(end.grade, 40, 210);
+  if (gradeIn > 0) {
+    // The grade stamps down: it lands a little large and settles.
+    ctx.save();
+    const k = 1 + 0.35 * (1 - gradeIn) ** 2;
+    ctx.translate(68, 178);
+    ctx.scale(k, k);
+    ctx.globalAlpha = gradeIn;
+    ctx.font = font(96, { bold: true });
+    ctx.fillStyle = end.grade === 'S' || end.grade === 'A' ? RARITY.legendary.color : INK.cream;
+    ctx.fillText(end.grade, -28, 32);
+    ctx.restore();
+  }
   ctx.font = font(40, { bold: true, mono: true });
   ctx.fillStyle = INK.cream;
-  ctx.fillText(String(end.score), 150, 170);
+  ctx.fillText(String(Math.round(end.score * tally)), 150, 170);
   ctx.font = font(13, { bold: true });
   ctx.fillStyle = INK.goldDim;
   ctx.fillText('POINTS', 152, 194);
   ctx.font = font(14, { mono: true });
   end.lines.forEach((l, i) => {
     const y = 248 + i * 24;
+    ctx.globalAlpha = clamp01(reveal * 9 - i);
     ctx.fillStyle = INK.creamDim;
     ctx.fillText(l.label, 40, y);
     ctx.textAlign = 'right';
@@ -253,6 +268,7 @@ export function drawResults(ctx, expedition, time, { newBest = false } = {}) {
     ctx.fillText(`+${l.value}`, 400, y);
     ctx.textAlign = 'left';
   });
+  ctx.globalAlpha = 1;
   ctx.font = font(13, { italic: true });
   ctx.fillStyle = INK.creamDim;
   const L = expedition.ledger;

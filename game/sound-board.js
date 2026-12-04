@@ -81,6 +81,11 @@ export function createSoundBoard() {
       case 'end':
         [262, 330, 392, 523].forEach((f) => tone(f, 0, 1.6, 'triangle', 0.05));
         break;
+      case 'grade':
+        // The grade stamped onto the results: a thump, and a bright bell for an S or an A.
+        tone(120, 0, 0.3, 'sine', 0.12, 60);
+        if (event.grade === 'S' || event.grade === 'A') [784, 1047].forEach((f, i) => tone(f, 0.05 + i * 0.09, 0.9, 'triangle', 0.06));
+        break;
       default:
         break;
     }

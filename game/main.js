@@ -33,6 +33,10 @@ const game = {
   frozen: false,
   strain: 0, // 0..1: how hard a hazard is shaking the LARK right now
   newBest: false, // the survey just filed beat this browser's best on the sector
+  view: null, // which screen was drawn last (title, flight, surface, result), to fade on a change
+  fade: 0, // 1 → 0: a dark veil lifting off a screen just entered
+  resultAt: 0, // game.time when the results opened, for their count-up
+  gradeRung: false, // the grade's sound has played on these results
 };
 
 // The best survey filed on each sector, kept in this browser only (a convenience: the game
@@ -293,15 +297,45 @@ function cameraFocus(exp) {
   return null;
 }
 
+// The results open over RESULT_REVEAL_SECONDS: lines tick in, the points count up, then the
+// grade lands (at GRADE_LANDS of the way, matching drawResults).
+const RESULT_REVEAL_SECONDS = 1.8;
+const GRADE_LANDS = 0.72;
+
+function resultReveal() {
+  return game.frozen ? 1 : (game.time - game.resultAt) / RESULT_REVEAL_SECONDS;
+}
+
+/** Every change of screen (casting off, landing, lifting off, the results) eases in from dark. */
+function trackView() {
+  const view = game.screen === 'flight' ? game.expedition.mode : game.screen;
+  if (view === game.view) return;
+  game.view = view;
+  game.fade = 1;
+  if (view === 'result') {
+    game.resultAt = game.time;
+    game.gradeRung = false;
+  }
+}
+
 function update(dt) {
   game.time += dt;
   const exp = game.expedition;
+  game.fade = Math.max(0, game.fade - dt * 2.4);
+  trackView();
+  if (game.screen === 'result' && !game.gradeRung && resultReveal() >= GRADE_LANDS) {
+    game.gradeRung = true;
+    sound.play({ type: 'grade', grade: exp.ending.grade });
+  }
   if (game.screen === 'title') {
     game.camera.x = exp.ship.x + Math.sin(game.time * 0.1) * 300 + 300;
     game.camera.y = exp.ship.y + Math.cos(game.time * 0.08) * 120;
     return;
   }
-  if (game.screen !== 'flight' || game.paused || game.overlay) return;
+  if (game.screen !== 'flight' || game.paused || game.overlay) {
+    sound.engine(0); // the hum stops with the clock
+    return;
+  }
   stepExpedition(exp, dt, input.controls());
   for (const ev of exp.events) sound.play(ev);
   exp.events.length = 0;
@@ -314,6 +348,7 @@ function update(dt) {
     game.overlay = null;
     game.newBest = recordSurvey(exp.seed, exp.ending);
   }
+  trackView(); // a landing, lift-off or ending inside this step fades from its very first frame
 }
 
 function drawStrainGlow(strain, time) {
@@ -366,7 +401,7 @@ function draw() {
   } else if (game.screen === 'result') {
     drawFlightChart(ctx, exp, game.camera, game.time);
     if (game.overlay === 'codex') drawCodex(ctx, exp);
-    else drawResults(ctx, exp, game.time, { newBest: game.newBest });
+    else drawResults(ctx, exp, game.time, { newBest: game.newBest, reveal: resultReveal() });
   } else if (exp.mode === 'surface') {
     drawSurface(ctx, exp, game.time);
     drawTopBar(ctx, exp);
@@ -394,6 +429,10 @@ function draw() {
       if (!game.frozen && exp.mode === 'flight') drawPlateHover(exp);
     }
     if (game.paused && !game.overlay) drawPauseBadge();
+  }
+  if (game.fade > 0 && !game.frozen) {
+    ctx.fillStyle = `rgba(3,5,12,${0.85 * game.fade * game.fade})`;
+    ctx.fillRect(0, 0, VIEW_W, VIEW_H);
   }
   ctx.restore();
 }
