@@ -130,6 +130,7 @@ function rumouredPay(d) {
   if (e.hull) return 'HULL PLATING';
   if (e.scanRange) return 'A LONGER SCAN';
   if (e.days) return 'DAYS BACK';
+  if (e.lead) return `${d.value}₡ AND A LEAD`;
   return `${d.value}₡ OF DATA`;
 }
 
