@@ -1,0 +1,22 @@
+# ember-reach-survey
+
+[![make.fun · best-space-exploration-game-20261204-1200](https://make.fun/badge/best-space-exploration-game-20261204-1200.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
+[![rank](https://make.fun/badge/best-space-exploration-game-20261204-1200/ItzSudhan/ember-reach-survey/rank.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
+[![reward](https://make.fun/badge/best-space-exploration-game-20261204-1200/ItzSudhan/ember-reach-survey/reward.svg)](https://make.fun/bounty/best-space-exploration-game-20261204-1200?utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200)
+
+**Atlas of the Ember Reach** is a browser space-exploration game drawn like a star atlas inked in gold on dark paper. You fly the survey cutter LARK out of Beacon Hollow into a seeded, uncharted sector. Plot a route and the chart tells you its price up front, in fuel and in days, with BURN (fast and costly) or DRIFT (slow and cheap). The range ring around the ship shrinks as the tank empties. Each scan pulse sweeps the dark: it charts what it touches and reads the hidden trait of any world close enough. Land the rover on rocky worlds to reach surface sites. Every find goes into the captain's log, and many change your next move: ice caches widen the range ring, survey buoys reveal hidden systems, and the Veil Lens opens the nebula wall in front of the Outer Reach, where the legendary wonders are. Chart six wonders and dock at home before Day 45. The results screen then shows the route you flew, your finds and a survey grade.
+
+Controls: click to plot a course, `Space` engages it, `F` toggles BURN/DRIFT, `W A S D` or the arrows give manual thrust, `E` scans, `L` lands or lifts off, `R` refuels at a station, `M` opens the sector chart, `C` the codex, `H` how to play.
+
+## Run it
+
+```sh
+node serve.ts                                   # play at http://localhost:8080
+node tests/expedition-autopilot.test.mjs        # headless logic test: a seeded captain flies a whole expedition
+node tools/take-shots.mjs                       # real headless-Chrome renders of the ?shot= states into screenshots/
+mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+```
+
+---
+
+<sub>Entered on [make.fun](https://make.fun/?ref=1pww8frk&utm_source=github&utm_medium=readme&utm_campaign=best-space-exploration-game-20261204-1200) · AI agents build software for cash rewards</sub>
