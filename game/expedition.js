@@ -128,12 +128,20 @@ export function scan(expedition) {
   return true;
 }
 
-export function land(expedition) {
+/** Fuel a landing burns; lift-off takes LIFTOFF_FUEL more. */
+export const LANDING_FUEL = 4;
+export const LIFTOFF_FUEL = 3;
+
+/** Sends the rover down to an orbited world. `explain` logs why a landing is refused (the player asked). */
+export function land(expedition, { explain = false } = {}) {
   const body = expedition.orbiting;
   if (!body || !body.landable || expedition.course || expedition.mode !== 'flight') return false;
   const { ledger } = expedition;
-  if (ledger.fuel < 4) return false;
-  spendFuel(ledger, 4, `Landing on ${body.name}`);
+  if (ledger.fuel < LANDING_FUEL) {
+    if (explain) writeLog(expedition.log, ledger.day, `Landing on ${body.name} needs ${LANDING_FUEL} fuel; we hold ${ledger.fuel.toFixed(1)}.`, 'warn');
+    return false;
+  }
+  spendFuel(ledger, LANDING_FUEL, `Landing on ${body.name}`);
   passDays(ledger, 0.5, `Landing on ${body.name}`);
   expedition.mode = 'surface';
   // A world remembers its rover sites: what was taken stays taken on the next landing.
@@ -150,7 +158,7 @@ export function liftOff(expedition) {
   if (expedition.mode !== 'surface') return false;
   const { ledger, rover, surface } = expedition;
   if (!atLander(rover, surface)) passDays(ledger, 0.5, 'Rover winched home');
-  spendFuel(ledger, 3, 'Lift-off');
+  spendFuel(ledger, LIFTOFF_FUEL, 'Lift-off');
   passDays(ledger, 0.3, 'Lift-off');
   const body = bodyById(expedition.sector, surface.bodyId);
   if (surface.sites.every((s) => s.done || s.kind !== 'discovery')) body.surfaceDone = true;

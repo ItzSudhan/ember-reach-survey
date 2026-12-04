@@ -8,7 +8,7 @@ import { worldToScreen, VIEW_W, VIEW_H } from './chart-camera.js';
 import { INK, font, drawPanel, wrapText, drawGauge } from './palette.js';
 import { RARITY, discoveryById, DISCOVERY_COUNT, CONTRACT_WONDERS } from './discovery-table.js';
 import { DRIVE_MODES, homeLegAfter } from './route-planner.js';
-import { wondersFound, routeHome, STRANDED_GRACE } from './expedition.js';
+import { wondersFound, routeHome, STRANDED_GRACE, LANDING_FUEL } from './expedition.js';
 import { rumourPrice, tankPrice, TANK_STEP } from './station-trade.js';
 import { scanRanges } from './scanner.js';
 import { drawBody } from './planet-painter.js';
@@ -347,6 +347,7 @@ function contextPrompt(expedition) {
   if (docked?.home && expedition.plan) return { text: 'DOCKED AT BEACON HOLLOW  ·  [SPACE] CAST OFF ON THE PLOTTED COURSE', color: INK.good };
   if (docked?.home) return { text: 'DOCKED AT BEACON HOLLOW  ·  FREE REFIT [R]  ·  CLICK A WORLD TO PLOT A COURSE', color: INK.good };
   if (docked) return { text: `DOCKED AT ${docked.name.toUpperCase()}  ·  [R] REFUEL ${docked.fuelPrice}₡ & REPAIR ${docked.repairPrice}₡ PER POINT`, color: INK.good };
+  if (orbiting?.landable && ledger.fuel < LANDING_FUEL) return { text: `ORBITING ${orbiting.name.toUpperCase()}  ·  LANDING NEEDS ${LANDING_FUEL} FUEL  ·  [E] SCAN`, color: INK.warn };
   if (orbiting?.landable) return { text: `ORBITING ${orbiting.name.toUpperCase()}  ·  [L] LAND THE ROVER  ·  [E] SCAN`, color: INK.scan };
   if (orbiting) return { text: `ORBITING ${orbiting.name.toUpperCase()}  ·  [E] SCAN`, color: INK.scan };
   const held = expedition.hold && expedition.sector.bodies.find((b) => b.id === expedition.hold.bodyId);
