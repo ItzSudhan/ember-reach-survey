@@ -256,7 +256,7 @@ function drawRouteCard(ctx, expedition, x, y, w, h) {
     ctx.fillStyle = ok && voyage.home.enough ? INK.creamDim : INK.warn;
     ctx.fillText(`TANK AT THE END ${Math.max(0, Math.round(voyage.fuelLeft))}  ·  ${voyage.home.enough ? '✓' : '✗'} HOME ${Math.ceil(voyage.home.fuel)}`, x + 14, y + 146);
     ctx.fillStyle = INK.goldDim;
-    ctx.fillText('[SPACE] ENGAGE   [ESC] DROP THE VOYAGE', x + 14, y + h - 14);
+    ctx.fillText('[SPACE] ENGAGE  [BKSP] UNDO  [ESC] CLEAR', x + 14, y + h - 14);
     ctx.restore();
     return;
   }

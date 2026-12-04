@@ -121,6 +121,14 @@ export function queueStop(expedition, target) {
   return true;
 }
 
+/** Takes back the voyage's last stop (BACKSPACE), leaving the rest of it priced. */
+export function dropLastStop(expedition) {
+  if (expedition.stops.length === 0) return false;
+  expedition.stops.pop();
+  refreshVoyage(expedition);
+  return true;
+}
+
 /**
  * Re-prices the voyage in both modes: from the ship through the target and every stop, or,
  * under way, from where the course will end, against the fuel it will leave.

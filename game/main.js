@@ -1,7 +1,7 @@
 // Boots the atlas: sizes the canvas to the window (a 1280x800 frame, letterboxed), runs the
 // loop, routes keys and clicks to the current screen (title, flight, surface, help, codex,
 // chart, result) and, with ?shot=<scene>&seed=<n>, freezes a seeded scene for screenshots.
-import { createExpedition, stepExpedition, selectTarget, queueStop, clearTarget, engage, toggleDriveMode, scan, land, liftOff, fileSurvey } from './expedition.js';
+import { createExpedition, stepExpedition, selectTarget, queueStop, dropLastStop, clearTarget, engage, toggleDriveMode, scan, land, liftOff, fileSurvey } from './expedition.js';
 import { refuelAndRepair, buyRumour, fitTank } from './station-trade.js';
 import { drawFlightHud, drawCallout, drawControlsStrip, drawTopBar, drawReadout, drawLogPanel, LAYOUT } from './hud.js';
 import { drawFlightChart, bodyScreenRadius, edgeMarkerHits } from './star-chart.js';
@@ -282,6 +282,7 @@ function handleInput() {
       else if (key === 'KeyH') game.overlay = 'help';
       else if (key === 'KeyC') game.overlay = 'codex';
       else if (key === 'KeyM') game.overlay = 'chart';
+      else if (key === 'Backspace' && game.overlay === 'chart') dropLastStop(exp);
       continue;
     }
     switch (key) {
@@ -307,6 +308,7 @@ function handleInput() {
       }
       case 'Enter': fileSurvey(exp); break;
       case 'Escape': clearTarget(exp); break;
+      case 'Backspace': dropLastStop(exp); break;
       default: break;
     }
   }

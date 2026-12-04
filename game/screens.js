@@ -229,7 +229,7 @@ export function drawChartOverlay(ctx, expedition, time) {
   ctx.restore();
   drawPanel(ctx, 20, 66, 1240, 700, null);
   drawSectorPlate(ctx, expedition, CHART_PLATE, time, { detail: true });
-  drawControlsStrip(ctx, 'CLICK a star, station or point to plot  ·  SHIFT+CLICK add a stop  ·  M or ESC return  ·  orange: route flown  ·  dashed: course plotted  ·  ring: range  ·  teal: echo');
+  drawControlsStrip(ctx, 'CLICK a star, station or point to plot  ·  SHIFT+CLICK add a stop  ·  BACKSPACE take it back  ·  M or ESC return  ·  orange: route flown  ·  dashed: course plotted  ·  ring: range  ·  teal: echo');
 }
 
 /** Where the sector chart (M) draws its plate: main.js turns clicks on it into courses. */

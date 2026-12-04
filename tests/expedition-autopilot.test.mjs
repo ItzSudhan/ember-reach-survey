@@ -2,7 +2,7 @@
 // Checks the sector, the fuel and day accounting, discoveries and their effects, and that
 // every run reaches a scored ending. Run: node tests/expedition-autopilot.test.mjs
 import assert from 'node:assert/strict';
-import { createExpedition, selectTarget, queueStop, engage, scan, stepExpedition, applyDiscovery, wondersFound, STRANDED_GRACE, GRADES } from '../game/expedition.js';
+import { createExpedition, selectTarget, queueStop, dropLastStop, engage, scan, stepExpedition, applyDiscovery, wondersFound, STRANDED_GRACE, GRADES } from '../game/expedition.js';
 import { buyRumour, rumourPrice, fitTank, tankPrice } from '../game/station-trade.js';
 import { listenForEcho, ECHO_SPREAD } from '../game/scanner.js';
 import { createCaptain, runCaptain } from '../game/autopilot-captain.js';
@@ -268,6 +268,10 @@ for (const seed of [1, 2, 3, 7, 42, 'reach']) {
   check(!queueStop(e, { body: near[2] }), 'the same world twice in a row is refused');
   for (let i = 0; i < MAX_STOPS + 2; i++) queueStop(e, { body: near[i % 3] });
   check(e.stops.length === MAX_STOPS, `a voyage holds at most ${MAX_STOPS} more stops`);
+  const longer = e.voyage.burn.fuel;
+  check(dropLastStop(e) && e.stops.length === MAX_STOPS - 1 && e.voyage.burn.legs.length === MAX_STOPS && e.voyage.burn.fuel < longer, 'BACKSPACE takes back the last stop and re-prices the rest');
+  while (dropLastStop(e));
+  check(e.stops.length === 0 && e.voyage === null && e.target?.body === near[2] && !dropLastStop(e), 'with no stops left the plotted course stays');
   selectTarget(e, { body: near[0] });
   check(e.stops.length === 0 && e.voyage === null, 'a plain click drops the voyage');
 }
