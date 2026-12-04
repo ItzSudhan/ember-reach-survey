@@ -175,7 +175,7 @@ function drawHover(exp) {
   // An echo's chevron is priced as the point in the middle of its wedge.
   const echo = !hit && !overHud(m) ? edgeMarkerHits().find((mk) => mk.point && Math.hypot(mk.x - m.x, mk.y - m.y) < 22) : null;
   // A faint tick each time the pointer comes to a new world's price.
-  const id = shown ? hit.body.id : echo ? echo.label : null;
+  const id = shown ? hit.body.id : echo ? `echo:${Math.round(echo.point.x)},${Math.round(echo.point.y)}` : null;
   if (id !== game.hoverId && id !== null) sound.play({ type: 'hover' });
   game.hoverId = id;
   if (echo) return drawPriceRing(exp, { ...echo.point }, echo, 16, null, echo.point.name);
