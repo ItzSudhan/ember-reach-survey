@@ -499,7 +499,7 @@ function drawFlashes(ctx, expedition, camera) {
     ctx.stroke();
     // Worlds charted side by side by one pulse share a single word, not a pile of them.
     const ty = p.y + 30 + k * 10;
-    if (f.t < 2 && !hitsAny(said, p.x - 30, ty - 10, p.x + 30, ty + 2)) {
+    if (f.t < 2 && !hitsAny(said, p.x - 30, ty - 10, p.x + 30, ty + 2) && !hitsAny(nameBlocks, p.x - 30, ty - 10, p.x + 30, ty + 2)) {
       said.push({ x0: p.x - 30, y0: ty - 10, x1: p.x + 30, y1: ty + 2 });
       ctx.fillStyle = `rgba(95,240,210,${1 - f.t / 2})`;
       ctx.font = font(11, { bold: true });
