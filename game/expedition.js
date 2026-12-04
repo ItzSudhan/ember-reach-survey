@@ -470,7 +470,7 @@ function stepFlight(expedition, dt, controls) {
     // Where this course goes: the pilot may have picked a new target since engaging it.
     const bound = expedition.course.plan.target;
     const result = stepCourse(expedition, dt, (amount) => {
-      const paid = spendFuel(ledger, amount, `${DRIVE_MODES[mode].label} burn`);
+      const paid = spendFuel(ledger, amount, `${DRIVE_MODES[mode].label} to ${bound.body?.name ?? 'a point'}`);
       ledger.distance[mode] += paid / DRIVE_MODES[mode].fuelPerUnit;
       return paid;
     });
