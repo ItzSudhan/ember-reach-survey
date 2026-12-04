@@ -15,7 +15,7 @@ export const HOW_TO_PLAY = [
   ['PLOT', 'Point at a world to see its fuel price; click it (or a station, a point, an edge chevron, a star on the sector chart M). The planner prices the trip before you commit: fuel, days, hull lost to hazards, and whether you could still get home.'],
   ['BURN OR DRIFT', 'BURN is fast and thirsty, DRIFT slow and frugal. F switches, SPACE engages. The two rings round the LARK show how far the tank reaches in each.'],
   ['SCAN', 'E sends a pulse. The wave charts what it touches; worlds inside the inner ring give up their hidden trait and their discovery. A plain world may hear an ECHO: a teal wedge where an unread find lies.'],
-  ['DISCOVER', 'Finds change the next move: comet ice and gas skims refill the tank and widen the range ring, buoys and arks chart hidden worlds, the Veil Lens opens the nebula wall.'],
+  ['DISCOVER', 'Finds change the next move: comet ice and gas skims refill the tank and widen the range ring, buoys and arks chart hidden worlds, the Veil Lens opens the nebula wall. The codex (C) tells where the rest lie and what each would pay.'],
   ['LAND', 'A ▼ SURFACE SIGNAL means the find is on the ground: orbit, press L, drive the rover onto the beacons, return to the pad and lift off.'],
   ['SURVIVE', 'Dock at stations and spend credits: R refuels and repairs, U fits a bigger tank, B buys a rumour (an echo toward the nearest unread wonder). Ion storms, debris, star heat and the Veil eat hull. Fly by hand with W A S D.'],
   ['THE CONTRACT', 'Chart 6 wonders (rare or legendary) and dock at Beacon Hollow before Day 45, then press ENTER to file the survey. The clock runs in flight; P, M, C and H stop it while you think.'],
@@ -94,6 +94,9 @@ export function drawTitle(ctx, seed, time, best = null) {
 
 export function drawHelpOverlay(ctx) {
   dim(ctx);
+  // A solid card under the panel, so no chart lettering shows through the rules.
+  ctx.fillStyle = 'rgba(7,11,22,0.96)';
+  ctx.fillRect(190, 150, 900, 430);
   drawHowTo(ctx, 190, 150, 900, 430);
   ctx.save();
   ctx.textAlign = 'center';
