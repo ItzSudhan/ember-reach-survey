@@ -2,7 +2,7 @@
 // Checks the sector, the fuel and day accounting, discoveries and their effects, and that
 // every run reaches a scored ending. Run: node tests/expedition-autopilot.test.mjs
 import assert from 'node:assert/strict';
-import { createExpedition, nearestFuel, selectTarget, queueStop, dropLastStop, engage, scan, stepExpedition, applyDiscovery, wondersFound, STRANDED_GRACE, GRADES } from '../game/expedition.js';
+import { createExpedition, nearestFuel, plotWayHome, selectTarget, queueStop, dropLastStop, engage, scan, stepExpedition, applyDiscovery, wondersFound, STRANDED_GRACE, GRADES } from '../game/expedition.js';
 import { buyRumour, rumourPrice, fitTank, tankPrice } from '../game/station-trade.js';
 import { listenForEcho, ECHO_SPREAD } from '../game/scanner.js';
 import { createCaptain, runCaptain } from '../game/autopilot-captain.js';
@@ -311,6 +311,13 @@ for (const seed of [1, 2, 3, 7, 42, 'reach']) {
   const pick = nearestFuel(e);
   const cheapest = Math.min(...stations.map((s) => planRoute(e, { body: s }, 'drift').fuel));
   check(pick && !pick.station.home && Math.abs(pick.plan.fuel - cheapest) < 1e-9, 'the cheapest station to reach by DRIFT is named');
+  e.docked = null;
+  check(plotWayHome(e) === e.sector.home && e.target.body === e.sector.home, 'G plots home while the tank can make it');
+  const far = e.sector.bodies.filter((b) => b.kind !== 'star' && b.kind !== 'pulsar' && b.kind !== 'station').sort((a, b) => b.x - a.x)[0];
+  Object.assign(e.ship, { x: far.x + 60, y: far.y, vx: 0, vy: 0 });
+  e.ledger.fuel = Math.min(planRoute(e, { body: e.sector.home }, 'drift').fuel - 1, planRoute(e, { body: pick.station }, 'drift').fuel + 400);
+  const refuel = nearestFuel(e);
+  check(refuel && plotWayHome(e) === refuel.station && e.log.entries.at(-1).text.includes('refuel first'), 'and the nearest station first when it cannot');
   e.ledger.fuel = 1;
   check(nearestFuel(e) === null, 'and none when the tank cannot reach any');
 }

@@ -97,6 +97,21 @@ export function nearestFuel(expedition) {
 
 // ---- player actions -----------------------------------------------------------------------
 
+/**
+ * G: plots the way home to Beacon Hollow, or, when the tank cannot make it from here (and this
+ * is no station to refuel at), the nearest station to refuel at first. Returns the body plotted.
+ */
+export function plotWayHome(expedition) {
+  if (expedition.mode !== 'flight' || expedition.ending || expedition.docked?.home) return null;
+  const reach = routeHome(expedition);
+  const short = !reach.burn.reachable && !reach.drift.reachable && !expedition.docked;
+  const fuel = short ? nearestFuel(expedition) : null;
+  const body = fuel ? fuel.station : expedition.sector.home;
+  selectTarget(expedition, { body });
+  if (fuel) writeLog(expedition.log, expedition.ledger.day, `Home is beyond the tank: plotted ${body.name} to refuel first.`, 'warn');
+  return body;
+}
+
 /** Points the planner at a body or a spot on the chart and prices both drive modes. A new target drops any voyage. */
 export function selectTarget(expedition, target) {
   if (expedition.mode !== 'flight' || expedition.ending) return;
