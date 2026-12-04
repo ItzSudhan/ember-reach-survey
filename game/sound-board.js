@@ -1,14 +1,45 @@
-// Sound, made on the fly with Web Audio (no sound files): an engine hum that follows the
-// flame, a rising ping for each scan, a chime for each find (longer for rarer ones), a bell
-// on docking, a buzz for hull damage and a chord when the survey ends.
+// Sound, made on the fly with Web Audio (no sound files): a low ambient pad for the dark
+// between stars, an engine hum that follows the flame, a rising ping for each scan, a chime
+// for each find (longer for rarer ones), a bell on docking, a buzz for hull damage and a
+// chord when the survey ends.
 
 const RARITY_NOTES = { common: [660], uncommon: [660, 880], rare: [523, 784, 1046], legendary: [392, 587, 784, 1175] };
+const PAD_VOLUME = 0.035;
 
 export function createSoundBoard() {
   let ac = null;
   let hum = null;
   let humGain = null;
+  let padGain = null;
   let muted = false;
+
+  /** A slow open fifth, a little detuned, breathing under everything. */
+  function startPad() {
+    padGain = ac.createGain();
+    padGain.gain.value = 0;
+    padGain.gain.setTargetAtTime(PAD_VOLUME, ac.currentTime, 3);
+    const filter = ac.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 420;
+    filter.connect(padGain).connect(ac.destination);
+    for (const [freq, detune] of [[55, -6], [82.4, 5], [110, 3]]) {
+      const o = ac.createOscillator();
+      o.type = 'triangle';
+      o.frequency.value = freq;
+      o.detune.value = detune;
+      // Each voice swells and fades on its own slow cycle, so the chord never sits still.
+      const voice = ac.createGain();
+      voice.gain.value = 0.5;
+      const lfo = ac.createOscillator();
+      lfo.frequency.value = 0.05 + freq / 4000;
+      const depth = ac.createGain();
+      depth.gain.value = 0.35;
+      lfo.connect(depth).connect(voice.gain);
+      o.connect(voice).connect(filter);
+      o.start();
+      lfo.start();
+    }
+  }
 
   function wake() {
     if (ac) return;
@@ -24,6 +55,7 @@ export function createSoundBoard() {
       humGain.gain.value = 0;
       hum.connect(filter).connect(humGain).connect(ac.destination);
       hum.start();
+      startPad();
     } catch {
       ac = null;
     }
@@ -102,6 +134,7 @@ export function createSoundBoard() {
     },
     toggleMute() {
       muted = !muted;
+      if (ac && padGain) padGain.gain.setTargetAtTime(muted ? 0 : PAD_VOLUME, ac.currentTime, 0.2);
       return muted;
     },
   };
