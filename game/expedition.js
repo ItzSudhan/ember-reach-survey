@@ -305,7 +305,7 @@ function stepFlight(expedition, dt, controls) {
     });
     if (result === 'arrived') {
       const body = expedition.target?.body;
-      writeLog(expedition.log, ledger.day, `Arrived ${body ? `at ${body.name}` : 'on station'}.`, 'info');
+      writeLog(expedition.log, ledger.day, body ? `Arrived at ${body.name}.` : 'Reached the plotted point. Holding drift.', 'info');
       expedition.events.push({ type: 'arrive' });
       clearTarget(expedition);
     } else if (result === 'dry') {

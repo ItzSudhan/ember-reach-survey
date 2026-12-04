@@ -318,6 +318,7 @@ function contextPrompt(expedition) {
   const { docked, orbiting, ledger } = expedition;
   if (expedition.hazardNow) return { text: `⚠ ${expedition.hazardNow}: HULL TAKING DAMAGE`, color: INK.warn };
   if (docked?.home && expedition.found.length > 0) return { text: 'DOCKED AT BEACON HOLLOW  ·  [R] FREE REFIT  ·  [ENTER] FILE THE SURVEY AND END', color: INK.good };
+  if (docked?.home) return { text: 'DOCKED AT BEACON HOLLOW  ·  FREE REFIT [R]  ·  CLICK A WORLD TO PLOT A COURSE', color: INK.good };
   if (docked) return { text: `DOCKED AT ${docked.name.toUpperCase()}  ·  [R] REFUEL ${docked.fuelPrice}₡ & REPAIR ${docked.repairPrice}₡ PER POINT`, color: INK.good };
   if (orbiting?.landable) return { text: `ORBITING ${orbiting.name.toUpperCase()}  ·  [L] LAND THE ROVER  ·  [E] SCAN`, color: INK.scan };
   if (orbiting) return { text: `ORBITING ${orbiting.name.toUpperCase()}  ·  [E] SCAN`, color: INK.scan };

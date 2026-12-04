@@ -3,9 +3,9 @@
 // chart, result) and, with ?shot=<scene>&seed=<n>, freezes a seeded scene for screenshots.
 import { createExpedition, stepExpedition, selectTarget, clearTarget, engage, toggleDriveMode, scan, land, liftOff, refuelAndRepair, fileSurvey } from './expedition.js';
 import { drawFlightHud, drawCallout, drawControlsStrip, drawTopBar, drawReadout, drawLogPanel, LAYOUT } from './hud.js';
-import { createCamera, followShip, drawFlightChart, screenToWorld, worldToScreen, bodyScreenRadius, VIEW_W, VIEW_H } from './star-chart.js';
+import { createCamera, followShip, drawFlightChart, screenToWorld, worldToScreen, bodyScreenRadius, edgeMarkerHits, plateToWorld, VIEW_W, VIEW_H } from './star-chart.js';
 import { drawSurface, drawRoverPanel, SURFACE_CONTROLS } from './surface-view.js';
-import { drawTitle, drawHelpOverlay, drawCodex, drawChartOverlay, drawResults } from './screens.js';
+import { drawTitle, drawHelpOverlay, drawCodex, drawChartOverlay, drawResults, CHART_PLATE } from './screens.js';
 import { createInput } from './input.js';
 import { createSoundBoard } from './sound-board.js';
 import { buildShotScene } from './shot-scenes.js';
@@ -33,7 +33,8 @@ function newExpedition(seed) {
   game.seed = seed;
   game.expedition = createExpedition(seed);
   const ship = game.expedition.ship;
-  game.camera = createCamera(ship.x, ship.y, 0.72);
+  // Start already looking out from Beacon Hollow toward the Reach (see cameraFocus).
+  game.camera = createCamera(ship.x + 350, ship.y, 0.6);
 }
 
 function resize() {
@@ -63,6 +64,9 @@ function clickChart(click) {
   const exp = game.expedition;
   if (click.button === 2) return clearTarget(exp);
   if (HUD_RECTS.some((r) => click.x >= r.x && click.x <= r.x + r.w && click.y >= r.y && click.y <= r.y + r.h)) return;
+  // A chevron at the chart's edge stands for a star or station beyond it.
+  const marker = edgeMarkerHits().find((m) => Math.hypot(m.x - click.x, m.y - click.y) < 22);
+  if (marker) return selectTarget(exp, { body: marker.body });
   let best = null;
   for (const b of exp.sector.bodies) {
     const stellar = b.kind === 'star' || b.kind === 'pulsar';
@@ -105,6 +109,25 @@ function handleInput() {
     }
     return;
   }
+  // On the sector chart a click on a star, station or charted world plots a course there.
+  if (game.overlay === 'chart' && exp.mode === 'flight') {
+    for (const click of clicks) {
+      if (click.button !== 0) continue;
+      const w = plateToWorld(exp.sector, CHART_PLATE, click.x, click.y);
+      let best = null;
+      for (const b of exp.sector.bodies) {
+        const stellar = b.kind === 'star' || b.kind === 'pulsar';
+        if (!stellar && !b.charted) continue;
+        const d = Math.hypot(b.x - w.x, b.y - w.y) / w.unitsPerPixel;
+        if (d < 14 && (!best || d < best.d)) best = { b, d };
+      }
+      if (best) {
+        selectTarget(exp, { body: best.b });
+        game.overlay = null;
+      }
+    }
+    clicks.length = 0; // handled here: none of them falls through to the flight chart below
+  }
   for (const key of presses) {
     if (game.overlay) {
       if (key === 'Escape' || (key === 'KeyH' && game.overlay === 'help') || (key === 'KeyC' && game.overlay === 'codex') || (key === 'KeyM' && game.overlay === 'chart')) game.overlay = null;
@@ -137,6 +160,15 @@ function handleInput() {
 
 // ---- update & draw ----------------------------------------------------------------------
 
+/** What the camera frames beside the ship: a plotted course's end, or at home the way out. */
+function cameraFocus(exp) {
+  if (exp.course) return null;
+  const plan = exp.plan?.[exp.driveMode];
+  if (plan) return plan.aim;
+  if (exp.docked?.home) return { x: exp.ship.x + 700, y: exp.ship.y };
+  return null;
+}
+
 function update(dt) {
   game.time += dt;
   const exp = game.expedition;
@@ -150,7 +182,7 @@ function update(dt) {
   for (const ev of exp.events) sound.play(ev);
   exp.events.length = 0;
   sound.engine(exp.mode === 'flight' ? exp.ship.flame : 0);
-  if (exp.mode === 'flight') followShip(game.camera, exp.ship, dt);
+  if (exp.mode === 'flight') followShip(game.camera, exp.ship, dt, cameraFocus(exp));
   if (exp.ending) {
     game.screen = 'result';
     game.overlay = null;
@@ -192,7 +224,7 @@ function draw() {
     drawCallout(ctx, exp, null);
     drawControlsStrip(ctx, SURFACE_CONTROLS);
   } else {
-    drawFlightChart(ctx, exp, game.camera, game.time);
+    drawFlightChart(ctx, exp, game.camera, game.time, { markers: true });
     drawFlightHud(ctx, exp, game.camera, game.time);
   }
   if (game.screen !== 'title') {

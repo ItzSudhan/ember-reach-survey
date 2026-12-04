@@ -188,9 +188,12 @@ export function drawChartOverlay(ctx, expedition, time) {
   ctx.fillText('The further from Beacon Hollow, the rarer the finds. The Veil guards the Outer Reach.', 230, 44);
   ctx.restore();
   drawPanel(ctx, 20, 66, 1240, 700, null);
-  drawSectorPlate(ctx, expedition, { x: 30, y: 76, w: 1220, h: 680 }, time, { detail: true });
-  drawControlsStrip(ctx, 'M or ESC return  ·  orange line: route flown  ·  dashed ring: range at the current drive  ·  coloured rings: discoveries by rarity');
+  drawSectorPlate(ctx, expedition, CHART_PLATE, time, { detail: true });
+  drawControlsStrip(ctx, 'CLICK a star or station to plot a course  ·  M or ESC return  ·  orange line: route flown  ·  dashed ring: range at the current drive');
 }
+
+/** Where the sector chart (M) draws its plate: main.js turns clicks on it into courses. */
+export const CHART_PLATE = { x: 30, y: 76, w: 1220, h: 680 };
 
 const ENDING_TITLE = {
   returned: 'Survey Filed at Beacon Hollow',

@@ -20,10 +20,26 @@ export function createCamera(x, y, zoom = 0.8) {
 }
 
 /** Eases the camera toward the ship, leading a little along its drift. */
-export function followShip(camera, ship, dt) {
+/**
+ * Eases the camera after the ship, leading its drift. With a `focus` (a plotted course's end, say)
+ * it frames the ship and the focus together, so the trip being priced is on screen.
+ */
+export function followShip(camera, ship, dt, focus = null) {
   const k = Math.min(1, dt * 3);
-  camera.x += (ship.x + ship.vx * 0.35 - camera.x) * k;
-  camera.y += (ship.y + ship.vy * 0.35 - camera.y) * k;
+  let tx = ship.x + ship.vx * 0.35;
+  let ty = ship.y + ship.vy * 0.35;
+  if (focus) {
+    // Halfway, but never so far that the ship leaves the open middle of the chart.
+    const dx = (focus.x - ship.x) * 0.5;
+    const dy = (focus.y - ship.y) * 0.5;
+    const reach = 280 / camera.zoom;
+    const d = Math.hypot(dx, dy);
+    const s = d > reach ? reach / d : 1;
+    tx += dx * s;
+    ty += dy * s;
+  }
+  camera.x += (tx - camera.x) * k;
+  camera.y += (ty - camera.y) * k;
   camera.zoom += (camera.targetZoom - camera.zoom) * Math.min(1, dt * 5);
 }
 
@@ -391,10 +407,12 @@ function drawBodies(ctx, expedition, camera, time, labelled) {
     ctx.save();
     ctx.font = font(b.kind === 'station' ? 15 : stellar ? 15 : 13, { italic: !stellar && b.kind !== 'station', bold: stellar || b.kind === 'station' });
     ctx.fillStyle = b.kind === 'station' ? INK.gold : stellar ? hexAlpha(b.star.color, 0.95) : INK.cream;
-    ctx.textAlign = 'left';
+    // A docked LARK sits off the station's right side; its name then goes on the left.
+    const shipHere = expedition.docked === b;
+    ctx.textAlign = shipHere ? 'right' : 'left';
     ctx.shadowColor = 'rgba(0,0,0,0.9)';
     ctx.shadowBlur = 4;
-    const lx = p.x + r + 8;
+    const lx = shipHere ? p.x - r - 8 : p.x + r + 8;
     const ly = p.y + (stellar ? r + 18 : 4);
     ctx.fillText(b.name, lx, ly);
     if (stellar && !b.scanned) {
@@ -658,8 +676,8 @@ function drawPulses(ctx, expedition, camera) {
   }
 }
 
-/** Draws the whole flight view of the chart. */
-export function drawFlightChart(ctx, expedition, camera, time) {
+/** Draws the whole flight view of the chart; `markers` adds the edge chevrons (live flight only). */
+export function drawFlightChart(ctx, expedition, camera, time, { markers = false } = {}) {
   const { sector, ship } = expedition;
   drawPaper(ctx, camera, sector, time);
   // Chart labels must not hide under the callout or the route's price.
@@ -689,9 +707,85 @@ export function drawFlightChart(ctx, expedition, camera, time) {
   drawVelocityTick(ctx, ship, p.x, p.y, camera.zoom);
   // The LARK is drawn at a fixed screen length, larger than its scale, so it reads at any zoom.
   drawShip(ctx, ship, p.x, p.y, SHIP_SCREEN_LENGTH, time, expedition.course?.mode ?? 'burn');
+  if (markers) drawEdgeMarkers(ctx, expedition, camera);
+  else edgeMarkers = [];
 }
 
 const SHIP_SCREEN_LENGTH = 62;
+
+// ---- edge markers: what lies past the frame -----------------------------------------------
+
+// The chart between the HUD cards, above the context prompt.
+const OPEN_CHART = { x0: 316, y0: 74, x1: 966, y1: 726 };
+let edgeMarkers = [];
+
+/** The markers drawn this frame, for clicks: [{ x, y, body }]. */
+export function edgeMarkerHits() {
+  return edgeMarkers;
+}
+
+/**
+ * Stars and stations beyond the frame but within DRIFT reach of the fuel aboard get a chevron on
+ * the edge of the open chart, with name and distance: somewhere to go, even from an empty view.
+ */
+function drawEdgeMarkers(ctx, expedition, camera) {
+  edgeMarkers = [];
+  const { ship, sector, ledger } = expedition;
+  const reach = Math.max(rangeFor(ledger, 'drift'), 600);
+  const cx = (OPEN_CHART.x0 + OPEN_CHART.x1) / 2;
+  const cy = (OPEN_CHART.y0 + OPEN_CHART.y1) / 2;
+  const candidates = sector.bodies
+    .filter((b) => b.kind === 'star' || b.kind === 'pulsar' || (b.kind === 'station' && b.charted))
+    .map((b) => ({ b, p: worldToScreen(camera, b.x, b.y), d: Math.hypot(b.x - ship.x, b.y - ship.y) }))
+    // Off the open chart (a body peeking out from under a card still counts as on it).
+    .filter(({ p, d }) => d < reach && (p.x < OPEN_CHART.x0 - 30 || p.x > OPEN_CHART.x1 + 30 || p.y < OPEN_CHART.y0 - 30 || p.y > OPEN_CHART.y1 + 30))
+    .sort((a, b) => a.d - b.d)
+    .slice(0, 6);
+  ctx.save();
+  for (const { b, p, d } of candidates) {
+    // Where the line from the chart's middle to the body leaves the open chart.
+    const dx = p.x - cx;
+    const dy = p.y - cy;
+    const t = Math.min(
+      dx > 0 ? (OPEN_CHART.x1 - 18 - cx) / dx : dx < 0 ? (OPEN_CHART.x0 + 18 - cx) / dx : Infinity,
+      dy > 0 ? (OPEN_CHART.y1 - 18 - cy) / dy : dy < 0 ? (OPEN_CHART.y0 + 18 - cy) / dy : Infinity,
+    );
+    const x = cx + dx * t;
+    const y = cy + dy * t;
+    const a = Math.atan2(dy, dx);
+    // Name and distance sit on the inner side of the chevron; skip one that would cover another.
+    ctx.font = font(11, { bold: true });
+    const label = `${b.name.toUpperCase()}  ${Math.round(d)}`;
+    const w = ctx.measureText(label).width + 8;
+    const tx = x - Math.cos(a) * 18;
+    const ty = y - Math.sin(a) * 18 + 4;
+    const box = { x0: dx > 0 ? tx - w + 4 : tx - 4, y0: ty - 11, x1: (dx > 0 ? tx - w + 4 : tx - 4) + w, y1: ty + 4 };
+    // Markers come last and give way to every label already on the chart.
+    const crowded = edgeMarkers.some((m) => Math.hypot(m.x - x, m.y - y) < 34 || (box.x0 < m.box.x1 && box.x1 > m.box.x0 && box.y0 < m.box.y1 && box.y1 > m.box.y0));
+    if (crowded || edgeMarkers.length >= 4 || overlapsBlock(Math.min(box.x0, x - 12), Math.min(box.y0, y - 10), Math.max(box.x1, x + 12), Math.max(box.y1, y + 10))) continue;
+    labelBlocks.push(box);
+    const color = b.kind === 'station' ? INK.gold : b.scanned ? hexAlpha(b.star.color, 0.95) : INK.cream;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(a);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(12, 0);
+    ctx.lineTo(-4, -8);
+    ctx.lineTo(0, 0);
+    ctx.lineTo(-4, 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    ctx.textAlign = dx > 0 ? 'right' : 'left';
+    ctx.fillStyle = 'rgba(6,10,21,0.7)';
+    ctx.fillRect(box.x0, box.y0, w, 15);
+    ctx.fillStyle = color;
+    ctx.fillText(label, tx, ty);
+    edgeMarkers.push({ x, y, body: b, box });
+  }
+  ctx.restore();
+}
 
 /** The scan's deep-read radius around the ship, shown faintly while a target is picked. */
 export function deepReadRadius(expedition) {
@@ -705,11 +799,20 @@ export function deepReadRadius(expedition) {
  * survey state, the route flown so far and the ship. Used by the minimap, the chart
  * overlay (M) and the results screen.
  */
+function plateFit(sector, rect) {
+  const s = Math.min(rect.w / sector.width, rect.h / sector.height);
+  return { s, ox: rect.x + (rect.w - sector.width * s) / 2, oy: rect.y + (rect.h - sector.height * s) / 2 };
+}
+
+/** The chart point under a screen point of a sector plate drawn into `rect` (for clicks on it). */
+export function plateToWorld(sector, rect, x, y) {
+  const { s, ox, oy } = plateFit(sector, rect);
+  return { x: (x - ox) / s, y: (y - oy) / s, unitsPerPixel: 1 / s };
+}
+
 export function drawSectorPlate(ctx, expedition, rect, time, { detail = false, route = true } = {}) {
   const { sector, ship } = expedition;
-  const s = Math.min(rect.w / sector.width, rect.h / sector.height);
-  const ox = rect.x + (rect.w - sector.width * s) / 2;
-  const oy = rect.y + (rect.h - sector.height * s) / 2;
+  const { s, ox, oy } = plateFit(sector, rect);
   const P = (x, y) => ({ x: ox + x * s, y: oy + y * s });
   ctx.save();
   ctx.beginPath();
