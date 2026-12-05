@@ -1010,7 +1010,9 @@ function drawPulses(ctx, expedition, camera, names) {
     ctx.stroke();
     // Name the wave where it can be read: on the ring, toward the open middle of the chart.
     ctx.font = font(12, { bold: true });
-    const text = `SCAN PULSE  ·  ${pulse.found} READ  ·  ${pulse.charted} NEWLY CHARTED`;
+    // What the wave has done so far: worlds read, and worlds put on the chart for the first time.
+    const did = [`${pulse.found} READ`, pulse.charted > 0 && `${pulse.charted} NEWLY CHARTED`].filter(Boolean);
+    const text = ['SCAN PULSE', ...did].join('  ·  ');
     const w = ctx.measureText(text).width + 12;
     const lp = fade > 0.3 && r > 60 ? ringLabelPoint(p.x, p.y, r, w, 21, names) : null;
     if (lp) {
