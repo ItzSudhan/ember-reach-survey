@@ -8,7 +8,7 @@ import { drawFlightHud, drawCallout, drawControlsStrip, drawTopBar, drawReadout,
 import { drawFlightChart, bodyScreenRadius, edgeMarkerHits, coversName } from './star-chart.js';
 import { plateToWorld, worldToPlate } from './sector-plate.js';
 import { createCamera, followShip, screenToWorld, worldToScreen, VIEW_W, VIEW_H } from './chart-camera.js';
-import { drawSurface, drawRoverPanel, SURFACE_CONTROLS } from './surface-view.js';
+import { drawSurface, drawRoverPanel, drawSurfaceCartouche, SURFACE_CONTROLS } from './surface-view.js';
 import { drawTitle, drawHelpOverlay, drawCodex, drawChartOverlay, drawResults, CHART_PLATE } from './screens.js';
 import { createInput } from './input.js';
 import { createSoundBoard } from './sound-board.js';
@@ -467,6 +467,7 @@ function draw() {
     drawSurface(ctx, exp, game.time);
     drawTopBar(ctx, exp);
     drawRoverPanel(ctx, exp, LAYOUT.left.x, 78, LAYOUT.left.w, 230);
+    drawSurfaceCartouche(ctx, exp, LAYOUT.left.x, 640, LAYOUT.left.w - 16, 120);
     drawReadout(ctx, exp, LAYOUT.right.x, 78, LAYOUT.right.w, 236);
     drawLogPanel(ctx, exp.log, LAYOUT.right.x, 330, LAYOUT.right.w, 430);
     drawCallout(ctx, exp, null);

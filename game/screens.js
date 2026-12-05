@@ -220,24 +220,103 @@ export function drawCodex(ctx, expedition) {
   drawControlsStrip(ctx, 'C or ESC return to the chart  ·  found discoveries show their effect; the rest, where to look and what they would pay');
 }
 
-/** The whole sector at once, with a legend. */
+/** The whole sector at once, with a legend, beside the captain's log so far. */
 export function drawChartOverlay(ctx, expedition, time) {
   dim(ctx, 0.9);
   ctx.save();
-  ctx.font = font(26, { bold: true });
+  ctx.font = font(40, { bold: true });
   ctx.fillStyle = INK.cream;
-  ctx.fillText('Sector Chart', 30, 46);
+  ctx.fillText('Sector Chart', 28, 50);
+  const titleW = ctx.measureText('Sector Chart').width;
   ctx.font = font(14, { italic: true });
   ctx.fillStyle = INK.creamDim;
-  ctx.fillText('The further from Beacon Hollow, the rarer the finds. The Veil guards the Outer Reach.', 230, 44);
+  ctx.fillText('The further from Beacon Hollow, the rarer the finds. The Veil guards the Outer Reach.', 28 + titleW + 22, 46);
+  ctx.font = font(14, { bold: true, mono: true });
+  ctx.fillStyle = INK.scan;
+  ctx.textAlign = 'right';
+  ctx.fillText(`DAY ${Math.floor(expedition.ledger.day)} · ${expedition.found.length} / ${DISCOVERY_COUNT} FOUND`, 1252, 46);
   ctx.restore();
-  drawPanel(ctx, 20, 66, 1240, 700, null);
+  drawPanel(ctx, CHART_PLATE.x - 10, CHART_PLATE.y - 10, CHART_PLATE.w + 20, CHART_PLATE.h + 20, null);
   drawSectorPlate(ctx, expedition, CHART_PLATE, time, { detail: true });
-  drawControlsStrip(ctx, 'CLICK a star, station or point to plot  ·  SHIFT+CLICK add a stop  ·  BACKSPACE take it back  ·  M or ESC return  ·  orange: route flown  ·  dashed: course plotted  ·  ring: range  ·  teal: echo');
+  drawChartKey(ctx, expedition, 20, 652, 934, 114);
+  drawLogPanel(ctx, expedition.log, 966, 66, 294, 700);
+  drawControlsStrip(ctx, 'CLICK a star, station or point to plot  ·  SHIFT+CLICK add a stop  ·  BACKSPACE take it back  ·  M or ESC return');
 }
 
 /** Where the sector chart (M) draws its plate: main.js turns clicks on it into courses. */
-export const CHART_PLATE = { x: 30, y: 76, w: 1220, h: 680 };
+export const CHART_PLATE = { x: 30, y: 76, w: 914, h: 552 };
+
+/** The plate's key, drawn with the plate's own marks, and the voyage so far in figures. */
+function drawChartKey(ctx, expedition, x, y, w, h) {
+  drawPanel(ctx, x, y, w, h, 'KEY');
+  const L = expedition.ledger;
+  ctx.save();
+  ctx.font = font(13, { bold: true });
+  ctx.textBaseline = 'middle';
+  const row = y + 38;
+  let cx = x + 20;
+  const item = (draw, text) => {
+    draw(cx, row);
+    ctx.fillStyle = INK.cream;
+    ctx.fillText(text, cx + 30, row);
+    cx += 30 + ctx.measureText(text).width + 22;
+  };
+  item((ix, iy) => {
+    ctx.strokeStyle = INK.gold;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(ix, iy);
+    ctx.lineTo(ix + 22, iy);
+    ctx.stroke();
+  }, 'Route flown');
+  item((ix, iy) => {
+    ['common', 'uncommon', 'rare', 'legendary'].forEach((r, k) => {
+      ctx.strokeStyle = RARITY[r].color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(ix + 3 + k * 6, iy, 5, 0, Math.PI * 2);
+      ctx.stroke();
+    });
+  }, 'Find, by rarity');
+  item((ix, iy) => {
+    ctx.strokeStyle = INK.good;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(ix + 6, iy - 5, 10, 10);
+  }, 'Station');
+  item((ix, iy) => {
+    ctx.fillStyle = hexAlpha(INK.scan, 0.3);
+    ctx.strokeStyle = INK.scan;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(ix, iy + 8);
+    ctx.lineTo(ix + 24, iy - 8);
+    ctx.lineTo(ix + 24, iy + 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }, 'Echo or lead');
+  item((ix, iy) => {
+    ctx.fillStyle = 'rgba(130,190,230,0.35)';
+    ctx.beginPath();
+    ctx.arc(ix + 11, iy, 9, 0, Math.PI * 2);
+    ctx.fill();
+  }, 'Storm or debris: hull');
+  item((ix, iy) => {
+    ctx.fillStyle = 'rgba(170,80,200,0.6)';
+    ctx.fillRect(ix + 4, iy - 9, 14, 18);
+  }, 'The Veil');
+  // The voyage so far, in figures.
+  ctx.font = font(14, { bold: true, mono: true });
+  ctx.fillStyle = INK.goldDim;
+  const figures = [
+    `FLOWN ${Math.round(L.distance.burn)} BURN · ${Math.round(L.distance.drift)} DRIFT`,
+    `FUEL BURNED ${Math.round(L.fuelBurned)}`,
+    `HULL LOST ${Math.round(L.hullLost)}`,
+    `WONDERS ${wondersFound(expedition)} / ${CONTRACT_WONDERS}`,
+  ];
+  ctx.fillText(figures.join('   ·   '), x + 20, y + h - 26);
+  ctx.restore();
+}
 
 const ENDING_TITLE = {
   returned: 'Survey Filed at Beacon Hollow',
@@ -258,14 +337,14 @@ export function drawResults(ctx, expedition, time, { newBest = false, reveal = 1
   ctx.save();
   ctx.font = font(15, { bold: true });
   ctx.fillStyle = INK.goldDim;
-  ctx.fillText('EXPEDITION RESULT', 30, 36);
+  ctx.fillText('EXPEDITION RESULT', 30, 26);
   if (newBest) {
     ctx.fillStyle = RARITY.legendary.color;
-    ctx.fillText(`✦ BEST SURVEY OF SECTOR ${expedition.seed} SO FAR`, 220, 36);
+    ctx.fillText(`✦ BEST SURVEY OF SECTOR ${expedition.seed} SO FAR`, 220, 26);
   }
-  ctx.font = font(32, { bold: true });
+  ctx.font = font(44, { bold: true });
   ctx.fillStyle = end.reason === 'returned' ? INK.cream : INK.warn;
-  ctx.fillText(ENDING_TITLE[end.reason], 30, 74);
+  ctx.fillText(ENDING_TITLE[end.reason], 28, 72);
   ctx.restore();
 
   drawPanel(ctx, 20, 100, 400, 400, 'SURVEY SCORE');

@@ -499,6 +499,27 @@ export function drawSurface(ctx, expedition, time) {
   drawRover(ctx, rover, time);
 }
 
+/** The plate's cartouche, as an atlas names each plate: which world this is, in large letters. */
+export function drawSurfaceCartouche(ctx, expedition, x, y, w, h) {
+  const { surface } = expedition;
+  const body = expedition.sector.bodies.find((b) => b.id === surface.bodyId);
+  drawPanel(ctx, x, y, w, h, 'LANDFALL', INK.gold);
+  ctx.save();
+  ctx.font = font(13, { bold: true });
+  ctx.fillStyle = INK.goldDim;
+  ctx.fillText('S U R F A C E   O F', x + 16, y + 34);
+  let size = 46;
+  ctx.font = font(size, { bold: true });
+  while (size > 26 && ctx.measureText(surface.name).width > w - 32) ctx.font = font(--size, { bold: true });
+  ctx.fillStyle = INK.cream;
+  ctx.fillText(surface.name, x + 16, y + 80);
+  ctx.font = font(13, { italic: true });
+  ctx.fillStyle = INK.creamDim;
+  const taken = surface.sites.filter((s) => s.done).length;
+  ctx.fillText(`${body?.reading ?? ''}  ·  ${taken} of ${surface.sites.length} sites taken`, x + 16, y + h - 16);
+  ctx.restore();
+}
+
 /** The rover card: battery, each site and what it takes to reach it. */
 export function drawRoverPanel(ctx, expedition, x, y, w, h) {
   const { rover, surface } = expedition;

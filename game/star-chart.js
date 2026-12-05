@@ -188,14 +188,17 @@ function drawVeil(ctx, camera, sector, veilOpen, time) {
 
 /** The Veil's name and state, written up its band (placed after the ring labels, which matter more). */
 function drawVeilLabel(ctx, camera, sector, veilOpen) {
-  const mid = worldToScreen(camera, (sector.veil.x0 + sector.veil.x1) / 2, camera.y);
-  if (mid.x < 316 || mid.x > 966) return;
+  // Centred on the part of the band the open chart shows, so a band half behind the HUD is named too.
+  const left = Math.max(OPEN_CHART.x0, worldToScreen(camera, sector.veil.x0, camera.y).x);
+  const right = Math.min(OPEN_CHART.x1, worldToScreen(camera, sector.veil.x1, camera.y).x);
+  if (right - left < 30) return;
+  const mid = { x: (left + right) / 2, y: worldToScreen(camera, 0, camera.y).y };
   ctx.save();
   const text = veilOpen ? 'VEIL OPENED BY THE LENS' : 'THE VEIL  ·  HULL −11/s';
   ctx.font = font(16, { bold: true });
   const half = ctx.measureText(text).width / 2 + 6;
   // Written up the band, at the first height where it is not under the callout or a price tag.
-  const bandHalf = ((sector.veil.x1 - sector.veil.x0) / 2) * camera.zoom;
+  const bandHalf = (right - left) / 2;
   let spot = null;
   for (const dx of [0, -bandHalf * 0.6, bandHalf * 0.6]) {
     const sweep = Array.from({ length: 69 }, (_, i) => 80 + i * 10);
@@ -408,9 +411,11 @@ function drawBodies(ctx, expedition, camera, time, labelled) {
     const jobHere = stellar && !b.scanned && expedition.job?.starId === b.id;
     const second = jobHere ? 190 : stellar && !b.scanned ? 112 : b.kind === 'station' ? 96 : 0;
     const bw = Math.max(nw, second);
-    // A world under a HUD column keeps its name to itself: only a scrap would show at the screen
-    // edge (an edge marker names it instead).
-    if (!shipHere && (p.x + r + 8 + bw < OPEN_CHART.x0 || p.x - r > OPEN_CHART.x1)) {
+    // A world under a HUD column or the top bar keeps its name to itself: only a scrap would show
+    // through (an edge marker names it instead).
+    const nameTop = p.y + (stellar ? r + 18 : 4) - 13;
+    const nameBottom = nameTop + 17 + (jobHere ? 28 : second ? 14 : 0);
+    if (!shipHere && (p.x + r + 8 + bw < OPEN_CHART.x0 || p.x - r > OPEN_CHART.x1 || nameBottom < OPEN_CHART.y0 - 12)) {
       ctx.restore();
       continue;
     }
