@@ -438,6 +438,18 @@ for (const seed of [1, 2, 3, 7, 42, 'reach']) {
   check(e.docked === station && e.ledger.hull === hull, `docked in a storm, no hull lost (${hull} → ${e.ledger.hull.toFixed(1)})`);
 }
 
+// 3t. Landing on a world never scanned, the readout still names the world underfoot, without
+// marking it read.
+{
+  const e = createExpedition(12);
+  const world = e.sector.bodies.find((b) => b.landable && !b.scanned);
+  e.docked = null;
+  e.ship.x = world.x;
+  e.ship.y = world.y;
+  e.orbiting = world;
+  check(land(e) && e.readout?.bodyId === world.id && e.readout.title === world.name && !world.scanned, `landing on unread ${world.name} puts it on the readout`);
+}
+
 // 3n. With the tanks dry no course engages, and pressing SPACE again does not repeat the warning.
 {
   const e = createExpedition(12);

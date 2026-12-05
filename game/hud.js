@@ -373,7 +373,7 @@ export function drawReadout(ctx, expedition, x, y, w, h) {
       ctx.fillText('▼ SURFACE SIGNAL', x + 14, cy + 6);
       ctx.font = font(12, { bold: true });
       ctx.fillStyle = INK.creamDim;
-      ctx.fillText('Orbit it and press L to land the rover', x + 14, cy + 24);
+      ctx.fillText(expedition.mode === 'surface' ? 'Drive the rover onto its ▼ beacon' : 'Orbit it and press L to land the rover', x + 14, cy + 24);
     } else {
       ctx.fillStyle = INK.creamDim;
       ctx.font = font(12, { italic: true });

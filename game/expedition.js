@@ -259,12 +259,13 @@ export function land(expedition, { explain = false } = {}) {
   expedition.surface = expedition.surfaces[body.id];
   expedition.rover = createRover(expedition.surface);
   body.charted = true;
-  // The readout turns back to the world underfoot (its surface signal, what it gave), if it was read.
-  if (body.scanned && expedition.readout?.bodyId !== body.id) {
+  // The readout turns back to the world underfoot (its surface signal, what it gave), read or not:
+  // standing on it, the rover knows what it is.
+  if (expedition.readout?.bodyId !== body.id) {
     const d = body.discoveryId ? discoveryById(body.discoveryId) : null;
     const shown = d && expedition.found.some((f) => f.id === d.id) ? d : null;
     const echo = expedition.echoes.find((e) => e.fromId === body.id) ?? null;
-    expedition.readout = { ...readBody(body, shown), bodyId: body.id, t: 0, signal: Boolean(d && !shown), echo, lead: leadOf(expedition, shown) };
+    expedition.readout = { ...readBody(body, shown), bodyId: body.id, t: 0, signal: Boolean(d && !shown && d.where === 'surface'), echo, lead: leadOf(expedition, shown) };
   }
   writeLog(expedition.log, ledger.day, `Landed on ${body.name}. Rover deployed.`, 'info');
   expedition.events.push({ type: 'land' });
