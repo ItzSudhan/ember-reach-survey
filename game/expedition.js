@@ -74,6 +74,17 @@ export function wondersFound(expedition) {
   return expedition.found.filter((f) => isWonder(discoveryById(f.id))).length;
 }
 
+/** What a find changes about the next move, in a few words for its callout (null when it only pays). */
+export function nextMoveOf(gain, before, after) {
+  if (gain.veil) return 'THE VEIL PARTS: THE OUTER REACH IS OPEN';
+  if ((gain.tank || gain.fuel) && Math.round(after.burn) > Math.round(before.burn)) return `BURN RANGE ${Math.round(before.burn)} → ${Math.round(after.burn)}`;
+  if (gain.scan) return `SCAN REACH ${Math.round(before.scan)} → ${Math.round(after.scan)}`;
+  if (gain.lead) return `LEAD: A WONDER ~${gain.lead.dist} TO THE ${gain.lead.bearing}`;
+  if (gain.reveal) return `${gain.reveal} MORE WORLDS ON THE CHART`;
+  if (gain.days) return `THE CLOCK RUNS BACK ${gain.days} DAYS`;
+  return null;
+}
+
 /** How many leads the survey's finds gave, and how many of their wonders it went on to find. */
 export function leadsRunDown(expedition) {
   const leads = expedition.found.map((f) => f.gain.lead).filter(Boolean);
@@ -387,7 +398,7 @@ export function applyDiscovery(expedition, body, discovery, x, y) {
   }
   // Each find gets its moment: one that lands while another is still showing waits its turn.
   const after = { burn: rangeFor(ledger, 'burn'), drift: rangeFor(ledger, 'drift'), scan: scanRanges(expedition).chart };
-  const callout = { discovery, body, t: 0, x, y, before, after };
+  const callout = { discovery, body, t: 0, x, y, before, after, next: nextMoveOf(gain, before, after) };
   if (expedition.callout) expedition.calloutQueue.push(callout);
   else expedition.callout = callout;
   expedition.events.push({ type: 'discovery', rarity: discovery.rarity });

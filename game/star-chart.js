@@ -673,9 +673,10 @@ function drawRangeRings(ctx, expedition, camera, names) {
 }
 
 /** Where the discovery callout sits on screen (in flight it leaves room for the leader line). */
-export function calloutBox(flight) {
+export function calloutBox(flight, tall = false) {
   const w = 430;
-  return { x: VIEW_W / 2 - w / 2 - (flight ? 20 : 0), y: 86, w, h: 128 };
+  // A find that changes the next move has a line more, saying how.
+  return { x: VIEW_W / 2 - w / 2 - (flight ? 20 : 0), y: 86, w, h: tall ? 152 : 128 };
 }
 
 /** The route's cost tag: its lines and where it sits, so ring labels can keep clear of it. */
@@ -737,7 +738,7 @@ function tagObstacles(expedition, camera) {
   // Hiding the LARK itself is worse than hiding any one world.
   boxes.push({ x0: s.x - 32, y0: s.y - 18, x1: s.x + 32, y1: s.y + 18, weight: 3 });
   if (expedition.callout && expedition.mode === 'flight') {
-    const c = calloutBox(true);
+    const c = calloutBox(true, Boolean(expedition.callout.next));
     boxes.push({ x0: c.x, y0: c.y, x1: c.x + c.w, y1: c.y + c.h });
   }
   return boxes;
@@ -988,7 +989,7 @@ export function drawFlightChart(ctx, expedition, camera, time, { markers = false
   labelBlocks = [];
   nameBlocks = [];
   if (expedition.callout && expedition.mode === 'flight') {
-    const c = calloutBox(true);
+    const c = calloutBox(true, Boolean(expedition.callout.next));
     labelBlocks.push({ x0: c.x, y0: c.y, x1: c.x + c.w, y1: c.y + c.h });
   }
   if (tag) labelBlocks.push({ x0: tag.x, y0: tag.y, x1: tag.x + tag.w, y1: tag.y + tag.h });

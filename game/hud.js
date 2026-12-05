@@ -11,7 +11,7 @@ import { DRIVE_MODES, homeLegAfter, reRouting } from './route-planner.js';
 import { wondersFound, routeHome, nearestFuel, STRANDED_GRACE, LANDING_FUEL } from './expedition.js';
 import { rumourPrice, tankPrice, jobOffer, TANK_STEP } from './station-trade.js';
 import { scanRanges } from './scanner.js';
-import { drawBody } from './planet-painter.js';
+import { drawBody, hexAlpha } from './planet-painter.js';
 
 export const LAYOUT = {
   top: 60,
@@ -480,7 +480,7 @@ export function drawCallout(ctx, expedition, camera) {
   const color = RARITY[d.rarity].color;
   const appear = Math.min(1, c.t / 0.25);
   const fade = c.t > 4 ? Math.max(0, 1 - (c.t - 4) / 0.5) : 1;
-  const { x, y, w, h } = calloutBox(Boolean(camera));
+  const { x, y, w, h } = calloutBox(Boolean(camera), Boolean(c.next));
   ctx.save();
   ctx.globalAlpha = fade;
   if (camera && expedition.mode === 'flight') {
@@ -523,9 +523,19 @@ export function drawCallout(ctx, expedition, camera) {
   ctx.font = font(14, { bold: true });
   ctx.fillStyle = INK.good;
   ctx.fillText(d.effectText, x + w / 2, y + 88);
+  // What it changes for the next move, on a slip of its own.
+  const next = c.next;
+  if (next) {
+    ctx.font = font(13, { bold: true, mono: true });
+    const nw = ctx.measureText(`▶ ${next}`).width + 20;
+    ctx.fillStyle = hexAlpha(INK.scan, 0.14);
+    ctx.fillRect(x + w / 2 - nw / 2, y + 98, nw, 22);
+    ctx.fillStyle = INK.scan;
+    ctx.fillText(`▶ ${next}`, x + w / 2, y + 114);
+  }
   ctx.font = font(13, { italic: true });
   ctx.fillStyle = INK.creamDim;
-  ctx.fillText(`on ${c.body.name}  ·  +${d.value}₡  ·  entered in the captain's log`, x + w / 2, y + 110);
+  ctx.fillText(`on ${c.body.name}  ·  +${d.value}₡  ·  entered in the captain's log`, x + w / 2, y + (next ? 138 : 110));
   ctx.restore();
 }
 

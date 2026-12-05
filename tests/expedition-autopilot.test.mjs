@@ -393,6 +393,18 @@ for (const seed of [1, 2, 3, 7, 42, 'reach']) {
   check(land(e) && e.mode === 'surface' && e.readout.bodyId === world.id && e.readout.signal && e.readout.t === 0, 'landing shows the world underfoot');
 }
 
+// 3q. A find's callout says what it changes for the next move: the Veil, the range ring.
+{
+  const e = createExpedition(37);
+  const from = e.sector.bodies.find((b) => b.kind === 'ice');
+  applyDiscovery(e, from, discoveryById('veil-lens'), from.x, from.y);
+  check(e.callout.next === 'THE VEIL PARTS: THE OUTER REACH IS OPEN', 'the Veil Lens says the Outer Reach is open');
+  e.ledger.fuel = 20;
+  applyDiscovery(e, from, discoveryById('sleeping-engine'), from.x, from.y);
+  const engine = e.calloutQueue.at(-1);
+  check(/^BURN RANGE \d+ → \d+$/.test(engine.next) && engine.after.burn > engine.before.burn, `a tank find grows the range ring (${engine.next})`);
+}
+
 // 3n. With the tanks dry no course engages, and pressing SPACE again does not repeat the warning.
 {
   const e = createExpedition(12);
