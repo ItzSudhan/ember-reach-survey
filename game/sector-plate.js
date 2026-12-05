@@ -161,6 +161,24 @@ export function drawSectorPlate(ctx, expedition, rect, time, { detail = false, r
   labels.sort((a, b) => b.rank - a.rank);
   // Every named mark is kept clear too, so no name runs across a neighbour's ring.
   const placed = labels.filter((l) => !l.centred).map((l) => ({ x0: l.x - 7, y0: l.y - 7, x1: l.x + 7, y1: l.y + 7 }));
+  // On the full chart a lead's or a wonder's wedge says so in its middle (names keep off it).
+  if (!expedition.ending && detail) {
+    ctx.save();
+    ctx.font = font(10, { bold: true });
+    ctx.textAlign = 'center';
+    ctx.fillStyle = INK.scan;
+    ctx.shadowColor = 'rgba(0,0,0,0.9)';
+    ctx.shadowBlur = 3;
+    for (const e of expedition.echoes) {
+      if (!e.lead && !e.strong) continue;
+      const o = P(e.x + Math.cos(e.angle) * e.dist, e.y + Math.sin(e.angle) * e.dist);
+      const text = e.lead ? 'LEAD' : 'WONDER?';
+      const w = ctx.measureText(text).width;
+      ctx.fillText(text, o.x, o.y + 4);
+      placed.push({ x0: o.x - w / 2, y0: o.y - 6, x1: o.x + w / 2, y1: o.y + 6 });
+    }
+    ctx.restore();
+  }
   // Where a failed survey ended is the one note every name must give way to, so it is placed first.
   let endTag = null;
   if (expedition.ending && expedition.ending.reason !== 'returned' && detail) {
