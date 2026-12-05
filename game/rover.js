@@ -9,6 +9,12 @@ export const BATTERY_PER_UNIT = 0.034;
 export const SITE_RADIUS = 34;
 const RIGHT_CARDS = 342;
 const BOTTOM_STRIP = 50;
+// The rover card (top left) and the landfall cartouche (bottom left), as corners the rover's
+// centre keeps out of; every site lies outside them, a rover's half-length clear.
+const LEFT_CORNERS = [
+  { x1: 350, y0: -Infinity, y1: 335 },
+  { x1: 345, y0: 610, y1: Infinity },
+];
 
 export function createRover(surface) {
   return { x: surface.lander.x, y: surface.lander.y + 40, angle: -Math.PI / 2, speed: 0, battery: 100, tracks: [], trackClock: 0, wheel: 0 };
@@ -24,10 +30,17 @@ export function driveRover(rover, surface, controls, dt) {
   const grip = Math.max(0.45, 1 - slope * 1.6);
   const step = rover.speed * grip * dt;
   // The scan readout and the log cover the ground's right side top to bottom: the rover stops at
-  // their edge. (The rover card on the left covers only the top corner, far from any site.)
+  // their edge.
   rover.x = Math.max(16, Math.min(SURFACE_W - RIGHT_CARDS, rover.x + Math.cos(rover.angle) * step));
   // And it stays clear of the controls strip along the bottom.
   rover.y = Math.max(110, Math.min(SURFACE_H - BOTTOM_STRIP, rover.y + Math.sin(rover.angle) * step));
+  // The cards in the left corners: driven into one, the rover is set back out the short way.
+  for (const c of LEFT_CORNERS) {
+    if (rover.x >= c.x1 || rover.y <= c.y0 || rover.y >= c.y1) continue;
+    const out = c.y1 === Infinity ? rover.y - c.y0 : c.y1 - rover.y;
+    if (c.x1 - rover.x < out) rover.x = c.x1;
+    else rover.y = c.y1 === Infinity ? c.y0 : c.y1;
+  }
   rover.battery = Math.max(0, rover.battery - Math.abs(step) * BATTERY_PER_UNIT * (1 + slope * 2));
   rover.wheel += step * 0.2;
   rover.trackClock += Math.abs(step);

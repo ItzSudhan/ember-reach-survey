@@ -7,6 +7,7 @@ import { groundHeight, SURFACE_W, SURFACE_H } from './planet-surface.js';
 import { RARITY, discoveryById } from './discovery-table.js';
 import { BATTERY_PER_UNIT, atLander } from './rover.js';
 import { hexAlpha } from './planet-painter.js';
+import { calloutBox } from './star-chart.js';
 
 const terrainCache = new Map();
 
@@ -315,7 +316,8 @@ function siteGlyph(ctx, site, time) {
 }
 
 /** `now` is the expedition's clock, against which a site's moment of collection is measured. */
-function drawSites(ctx, surface, rover, time, now) {
+/** Every site's beacon and label; `keepOff` is a card (the discovery callout) labels go under instead of behind. */
+function drawSites(ctx, surface, rover, time, now, keepOff = null) {
   for (const site of surface.sites) {
     ctx.save();
     const color = site.kind === 'discovery' ? INK.scan : INK.gold;
@@ -367,7 +369,9 @@ function drawSites(ctx, surface, rover, time, now) {
     const lx = Math.max(OPEN_GROUND.x0 + w / 2, Math.min(OPEN_GROUND.x1 - w / 2, site.x));
     const above = site.y - (site.done && site.kind === 'discovery' ? 62 : 40);
     const roverOn = (y) => Math.abs(rover.x - lx) < w / 2 + 26 && rover.y > y - 16 - 26 && rover.y < y + 6 + 26;
-    const ly = roverOn(above) && site.y + 74 < SURFACE_H - 40 ? site.y + 74 : above;
+    const underCard = (y) => keepOff && lx + w / 2 > keepOff.x && lx - w / 2 < keepOff.x + keepOff.w && y - 16 < keepOff.y + keepOff.h + 4 && y + 6 > keepOff.y;
+    const below = (roverOn(above) || underCard(above)) && site.y + 70 < SURFACE_H - 40;
+    const ly = below ? site.y + 50 : above;
     if (site.done && site.kind === 'discovery') {
       // A find's name on a dark slip, so it reads over the ground and the ring of its taking.
       ctx.save();
@@ -385,7 +389,8 @@ function drawSites(ctx, surface, rover, time, now) {
       ctx.fillStyle = INK.creamDim;
       const text = `~${Math.ceil(cost)}% battery`;
       const cw = ctx.measureText(text).width + 8;
-      ctx.fillText(text, Math.max(OPEN_GROUND.x0 + cw / 2, Math.min(OPEN_GROUND.x1 - cw / 2, site.x)), site.y + 48);
+      // Under the beacon, or under the label when that has gone below too.
+      ctx.fillText(text, Math.max(OPEN_GROUND.x0 + cw / 2, Math.min(OPEN_GROUND.x1 - cw / 2, site.x)), site.y + (below ? 68 : 48));
     }
     ctx.restore();
   }
@@ -495,7 +500,7 @@ export function drawSurface(ctx, expedition, time) {
   ctx.fillRect(0, 0, SURFACE_W, SURFACE_H);
   ctx.restore();
   drawLander(ctx, surface, rover, time);
-  drawSites(ctx, surface, rover, time, expedition.time);
+  drawSites(ctx, surface, rover, time, expedition.time, expedition.callout ? calloutBox(false, Boolean(expedition.callout.next)) : null);
   drawRover(ctx, rover, time);
 }
 
