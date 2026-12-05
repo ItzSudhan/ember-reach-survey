@@ -184,6 +184,34 @@ function drawVeil(ctx, camera, sector, veilOpen, time) {
   ctx.globalAlpha = veilOpen ? 0.45 : 0.85 + Math.sin(time * 0.8) * 0.05;
   ctx.drawImage(tex.canvas, p.x, p.y, w, h);
   ctx.restore();
+  if (veilOpen) drawVeilPassage(ctx, camera, sector, time);
+}
+
+/** Once the Lens has opened it, the Veil carries rows of chevrons drifting through to the Outer Reach. */
+function drawVeilPassage(ctx, camera, sector, time) {
+  const a = worldToScreen(camera, sector.veil.x0, 0);
+  const b = worldToScreen(camera, sector.veil.x1, sector.height);
+  const step = 38;
+  const rows = 120 * camera.zoom;
+  ctx.save();
+  ctx.strokeStyle = INK.good;
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  const drift = (time * 18) % step;
+  for (let y = a.y + ((rows - (a.y % rows)) % rows); y < Math.min(b.y, VIEW_H); y += rows) {
+    if (y < 60) continue;
+    for (let x = a.x + drift; x < b.x - 8; x += step) {
+      // Brightest in the middle of the band, fading at its edges.
+      const k = (x - a.x) / (b.x - a.x);
+      ctx.globalAlpha = 0.75 * Math.sin(Math.PI * k);
+      ctx.beginPath();
+      ctx.moveTo(x - 5, y - 7);
+      ctx.lineTo(x + 3, y);
+      ctx.lineTo(x - 5, y + 7);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
 }
 
 /** The Veil's name and state, written up its band (placed after the ring labels, which matter more). */
