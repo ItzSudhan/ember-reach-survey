@@ -5,7 +5,7 @@
 import { createExpedition, stepExpedition, selectTarget, plotWayHome, queueStop, dropLastStop, clearTarget, engage, toggleDriveMode, scan, land, liftOff, fileSurvey } from './expedition.js';
 import { refuelAndRepair, buyRumour, fitTank, takeJob } from './station-trade.js';
 import { drawFlightHud, drawCallout, drawControlsStrip, drawTopBar, drawReadout, drawLogPanel, LAYOUT } from './hud.js';
-import { drawFlightChart, bodyScreenRadius, edgeMarkerHits, coversName } from './star-chart.js';
+import { drawFlightChart, bodyScreenRadius, edgeMarkerHits, coversName, nameShown } from './star-chart.js';
 import { plateToWorld, worldToPlate } from './sector-plate.js';
 import { createCamera, followShip, screenToWorld, worldToScreen, VIEW_W, VIEW_H } from './chart-camera.js';
 import { drawSurface, drawRoverPanel, drawSurfaceCartouche, SURFACE_CONTROLS } from './surface-view.js';
@@ -183,7 +183,8 @@ function drawHover(exp) {
   if (!shown) return;
   const b = hit.body;
   const p = hit.marker ?? worldToScreen(game.camera, b.x, b.y);
-  drawPriceRing(exp, { body: b }, p, hit.marker ? 16 : bodyScreenRadius(b, game.camera.zoom) + 10);
+  // A world the chart left unnamed (crowded out, or under the HUD) is named on its price tag.
+  drawPriceRing(exp, { body: b }, p, hit.marker ? 16 : bodyScreenRadius(b, game.camera.zoom) + 10, null, nameShown(b) ? '' : b.name);
 }
 
 /** Where the plotted course, or the whole voyage, leaves the LARK in a drive mode: the next stop's start. */

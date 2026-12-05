@@ -437,12 +437,19 @@ function drawBodies(ctx, expedition, camera, time, labelled) {
     const ux = Math.min(Math.max(p.x, OPEN_CHART.x0 + nw / 2 + 4), OPEN_CHART.x1 - nw / 2 - 4);
     const uy = [p.y + r + 15, p.y + r + 26].find((y) => !blocked(ux - nw / 2, ux + nw / 2, y));
     const under = !shipHere && !flip && !second && inOpen && crowded && Math.abs(ux - p.x) < nw / 2 - 6 && uy !== undefined;
+    // A moon with nowhere clear to put its name goes unnamed (a pointer names it) rather than lay it
+    // across its planet.
+    if (b.kind === 'moon' && crowded && !flip && !under && !shipHere) {
+      ctx.restore();
+      continue;
+    }
     ctx.textAlign = shipHere || under ? 'center' : flip ? 'right' : 'left';
     ctx.shadowColor = 'rgba(0,0,0,0.9)';
     ctx.shadowBlur = 4;
     const lx = under ? ux : shipHere ? p.x : flip ? p.x - r - 8 : p.x + r + 8;
     const ly = under ? uy : p.y + (stellar ? r + 18 : shipHere ? r + 30 : 4);
     ctx.fillText(b.name, lx, ly);
+    namedIds.add(b.id);
     const x0 = shipHere || under ? lx - bw / 2 : flip ? lx - bw : lx;
     // (A name set under its world gets a wider berth: a label beside it would read as one phrase.)
     const pad = under ? 14 : 0;
@@ -550,6 +557,14 @@ let labelLines = [];
 
 // World and station names as drawn this frame, for the LARK's drift label to keep off.
 let nameBlocks = [];
+
+// Bodies whose names the flight chart drawn last wrote (a pointer names the rest).
+const namedIds = new Set();
+
+/** Whether the flight chart drawn last wrote this body's name beside it. */
+export function nameShown(body) {
+  return namedIds.has(body.id);
+}
 
 /** Whether a screen box would cover a world's or station's name on the flight chart drawn last. */
 export function coversName(x0, y0, x1, y1) {
@@ -988,6 +1003,7 @@ export function drawFlightChart(ctx, expedition, camera, time, { markers = false
   const tag = routeTag(ctx, expedition, camera);
   labelBlocks = [];
   nameBlocks = [];
+  namedIds.clear();
   if (expedition.callout && expedition.mode === 'flight') {
     const c = calloutBox(true, Boolean(expedition.callout.next));
     labelBlocks.push({ x0: c.x - 6, y0: c.y - 6, x1: c.x + c.w + 6, y1: c.y + c.h + 8 });
