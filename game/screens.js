@@ -138,12 +138,13 @@ function rumouredPay(d) {
 export function drawCodex(ctx, expedition) {
   dim(ctx, 0.88);
   ctx.save();
-  ctx.font = font(28, { bold: true });
+  ctx.font = font(40, { bold: true });
   ctx.fillStyle = INK.cream;
-  ctx.fillText('Codex of Discoveries', 30, 52);
-  ctx.font = font(16, { bold: true, mono: true });
+  ctx.fillText('Codex of Discoveries', 28, 54);
+  const titleW = ctx.measureText('Codex of Discoveries').width;
+  ctx.font = font(15, { bold: true, mono: true });
   ctx.fillStyle = INK.scan;
-  ctx.fillText(`DISCOVERED ${expedition.found.length} / ${DISCOVERY_COUNT}   ·   WONDERS ${wondersFound(expedition)} / ${CONTRACT_WONDERS}   ·   CHARTED ${chartedCount(expedition)} BODIES`, 340, 50);
+  ctx.fillText(`DISCOVERED ${expedition.found.length} / ${DISCOVERY_COUNT}  ·  WONDERS ${wondersFound(expedition)} / ${CONTRACT_WONDERS}  ·  CHARTED ${chartedCount(expedition)} BODIES`, 28 + titleW + 24, 50);
   ctx.restore();
   const cols = 4;
   const cw = 228;
