@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { createExpedition, nearestFuel, plotWayHome, selectTarget, queueStop, dropLastStop, engage, scan, land, stepExpedition, applyDiscovery, wondersFound, leadsRunDown, STRANDED_GRACE, GRADES } from '../game/expedition.js';
 import { buyRumour, rumourPrice, fitTank, tankPrice, jobOffer, takeJob, JOB_MIN_DISTANCE } from '../game/station-trade.js';
 import { listenForEcho, rememberEcho, ECHO_SPREAD } from '../game/scanner.js';
+import { driveRover, SITE_RADIUS } from '../game/rover.js';
 import { createCaptain, runCaptain } from '../game/autopilot-captain.js';
 import { DISCOVERIES, discoveryById, isWonder } from '../game/discovery-table.js';
 import { planRoute, DRIVE_MODES, rangeFor, homeLegAfter, MAX_STOPS, reRouting } from '../game/route-planner.js';
@@ -403,6 +404,23 @@ for (const seed of [1, 2, 3, 7, 42, 'reach']) {
   applyDiscovery(e, from, discoveryById('sleeping-engine'), from.x, from.y);
   const engine = e.calloutQueue.at(-1);
   check(/^BURN RANGE \d+ → \d+$/.test(engine.next) && engine.after.burn > engine.before.burn, `a tank find grows the range ring (${engine.next})`);
+}
+
+// 3r. The rover drives up to the rover card's corner but never under it, and every site stays in reach.
+{
+  const e = createExpedition(37);
+  const world = e.sector.bodies.find((b) => b.landable);
+  world.scanned = true;
+  e.docked = null;
+  e.orbiting = world;
+  land(e);
+  const rover = e.rover;
+  rover.x = 400;
+  rover.y = 200;
+  rover.angle = Math.PI; // due west, into the card
+  for (let i = 0; i < 120; i++) driveRover(rover, e.surface, { thrust: true }, 1 / 60);
+  check(rover.x >= 350 && rover.y === 200, `the rover stops at the card's edge (x ${rover.x.toFixed(0)})`);
+  check(e.surface.sites.every((s) => s.x >= 350 - SITE_RADIUS + 1 || (s.y > 335 && s.y < 610)), 'every site is reachable outside the corners');
 }
 
 // 3n. With the tanks dry no course engages, and pressing SPACE again does not repeat the warning.
