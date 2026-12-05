@@ -63,6 +63,21 @@ export function drawSectorPlate(ctx, expedition, rect, time, { detail = false, r
   ctx.globalAlpha = expedition.veilOpen ? 0.5 : 0.95;
   ctx.drawImage(tex.canvas, vp.x, vp.y, tex.canvas.width * tex.scale * s, tex.canvas.height * tex.scale * s);
   ctx.globalAlpha = 1;
+  if (expedition.veilOpen) {
+    // Opened by the Lens: a column of chevrons down the band, pointing on into the Outer Reach.
+    const mid = P((sector.veil.x0 + sector.veil.x1) / 2, 0).x;
+    const size = Math.max(3, 9 * (rect.w / 900));
+    ctx.strokeStyle = hexAlpha(INK.good, 0.8);
+    ctx.lineWidth = Math.max(1, 2 * (rect.w / 900));
+    for (let k = 1; k < 8; k++) {
+      const cy = P(0, (sector.height * k) / 8).y;
+      ctx.beginPath();
+      ctx.moveTo(mid - size * 0.6, cy - size);
+      ctx.lineTo(mid + size * 0.4, cy);
+      ctx.lineTo(mid - size * 0.6, cy + size);
+      ctx.stroke();
+    }
+  }
   const labels = [];
   for (const h of sector.hazards) {
     const p = P(h.x, h.y);
