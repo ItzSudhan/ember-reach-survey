@@ -990,7 +990,7 @@ export function drawFlightChart(ctx, expedition, camera, time, { markers = false
   nameBlocks = [];
   if (expedition.callout && expedition.mode === 'flight') {
     const c = calloutBox(true, Boolean(expedition.callout.next));
-    labelBlocks.push({ x0: c.x, y0: c.y, x1: c.x + c.w, y1: c.y + c.h });
+    labelBlocks.push({ x0: c.x - 6, y0: c.y - 6, x1: c.x + c.w + 6, y1: c.y + c.h + 8 });
   }
   if (tag) labelBlocks.push({ x0: tag.x, y0: tag.y, x1: tag.x + tag.w, y1: tag.y + tag.h });
   const plan = expedition.course && !reRouting(expedition) ? expedition.course.plan : expedition.plan?.[expedition.driveMode];
