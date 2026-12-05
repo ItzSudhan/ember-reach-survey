@@ -415,7 +415,8 @@ function drawBodies(ctx, expedition, camera, time, labelled) {
     // through (an edge marker names it instead).
     const nameTop = p.y + (stellar ? r + 18 : 4) - 13;
     const nameBottom = nameTop + 17 + (jobHere ? 28 : second ? 14 : 0);
-    if (!shipHere && (p.x + r + 8 + bw < OPEN_CHART.x0 || p.x - r > OPEN_CHART.x1 || nameBottom < OPEN_CHART.y0 - 12)) {
+    const underHud = p.x < OPEN_CHART.x0 - 6 || p.x > OPEN_CHART.x1 + 6 || p.y < OPEN_CHART.y0 - 10;
+    if (!shipHere && (underHud || p.x + r + 8 + bw < OPEN_CHART.x0 || p.x - r > OPEN_CHART.x1 || nameBottom < OPEN_CHART.y0 - 12)) {
       ctx.restore();
       continue;
     }
@@ -1014,8 +1015,9 @@ export function drawFlightChart(ctx, expedition, camera, time, { markers = false
   // trail's and the drift vector's names each claim a free box in the open chart.
   if (markers) placeEdgeMarkers(ctx, expedition, camera);
   else edgeMarkers = [];
-  // The LARK and its flame are drawn last; no name may sit under them.
-  const larkBox = { x0: lark.x - 44, y0: lark.y - 28, x1: lark.x + 44, y1: lark.y + 28 };
+  // The LARK and its flame (trailing behind it) are drawn last; no name may sit under them.
+  const tail = { x: lark.x - Math.cos(ship.angle) * 62, y: lark.y - Math.sin(ship.angle) * 62 };
+  const larkBox = { x0: Math.min(lark.x, tail.x) - 30, y0: Math.min(lark.y, tail.y) - 24, x1: Math.max(lark.x, tail.x) + 30, y1: Math.max(lark.y, tail.y) + 24 };
   const claim = (x0, y0, x1, y1) => {
     if (hitsAny([larkBox], x0, y0, x1, y1)) return false;
     if (x0 < OPEN_CHART.x0 || x1 > OPEN_CHART.x1 || y0 < OPEN_CHART.y0 || y1 > OPEN_CHART.y1) return false;
