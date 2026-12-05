@@ -136,7 +136,7 @@ function rumouredPay(d) {
 
 /** The codex: all 24 discoveries, found ones in full, the rest as rumours with a hint. */
 export function drawCodex(ctx, expedition) {
-  dim(ctx, 0.88);
+  dim(ctx, 1);
   ctx.save();
   ctx.font = font(40, { bold: true });
   ctx.fillStyle = INK.cream;
@@ -223,7 +223,9 @@ export function drawCodex(ctx, expedition) {
 
 /** The whole sector at once, with a legend, beside the captain's log so far. */
 export function drawChartOverlay(ctx, expedition, time) {
-  dim(ctx, 0.9);
+  // Solid, as are the codex and the results: through a lighter dim the HUD's lettering shows
+  // behind the log and the key.
+  dim(ctx, 1);
   ctx.save();
   ctx.font = font(40, { bold: true });
   ctx.fillStyle = INK.cream;
@@ -334,7 +336,7 @@ export function drawResults(ctx, expedition, time, { newBest = false, reveal = 1
   const clamp01 = (v) => Math.max(0, Math.min(1, v));
   const tally = 1 - (1 - clamp01(reveal / 0.75)) ** 3;
   const gradeIn = clamp01((reveal - 0.72) / 0.2);
-  dim(ctx, 0.9);
+  dim(ctx, 1);
   ctx.save();
   ctx.font = font(15, { bold: true });
   ctx.fillStyle = INK.goldDim;
