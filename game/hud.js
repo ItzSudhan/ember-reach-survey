@@ -156,10 +156,12 @@ function drawLedgerPanel(ctx, expedition, x, y, w, h) {
   // Home out of reach on the fuel aboard: where the tank can still be filled, if anywhere.
   let top = y + 73;
   if (!expedition.docked?.home && !home.burn.reachable && !home.drift.reachable) {
-    const fuel = nearestFuel(expedition);
+    // Docked at a station already, the answer is here.
+    const here = expedition.docked;
+    const fuel = here ? null : nearestFuel(expedition);
     ctx.font = font(12, { bold: true });
-    ctx.fillStyle = fuel ? INK.gold : INK.warn;
-    let line = fuel ? `REFUEL FIRST: ${fuel.station.name.toUpperCase()}  −${Math.ceil(fuel.plan.fuel)} FUEL` : 'NO STATION IN REACH: SKIM A GIANT OR MINE ICE';
+    ctx.fillStyle = here ? INK.good : fuel ? INK.gold : INK.warn;
+    let line = here ? `[R] REFUEL HERE AT ${here.fuelPrice}₡ A UNIT` : fuel ? `REFUEL FIRST: ${fuel.station.name.toUpperCase()}  −${Math.ceil(fuel.plan.fuel)} FUEL` : 'NO STATION IN REACH: SKIM A GIANT OR MINE ICE';
     if (fuel && ctx.measureText(line).width > w - 28) line = line.slice(0, -5);
     ctx.fillText(line, x + 14, y + 83);
     top += 17;

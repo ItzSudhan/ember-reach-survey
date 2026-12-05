@@ -423,6 +423,21 @@ for (const seed of [1, 2, 3, 7, 42, 'reach']) {
   check(e.surface.sites.every((s) => s.x >= 350 - SITE_RADIUS + 1 || (s.y > 335 && s.y < 610)), 'every site is reachable outside the corners');
 }
 
+// 3s. Docked at a station inside an ion storm, the station's shields keep the hull whole.
+{
+  const e = createExpedition(37);
+  const storm = e.sector.hazards.find((h) => h.kind === 'storm');
+  const station = e.sector.bodies.find((b) => b.kind === 'station' && !b.home);
+  station.x = storm.x;
+  station.y = storm.y;
+  e.ship.x = storm.x;
+  e.ship.y = storm.y;
+  e.docked = station;
+  const hull = e.ledger.hull;
+  for (let t = 0; t < 3; t += 1 / 30) stepExpedition(e, 1 / 30, { thrust: false, retro: false, left: false, right: false });
+  check(e.docked === station && e.ledger.hull === hull, `docked in a storm, no hull lost (${hull} → ${e.ledger.hull.toFixed(1)})`);
+}
+
 // 3n. With the tanks dry no course engages, and pressing SPACE again does not repeat the warning.
 {
   const e = createExpedition(12);

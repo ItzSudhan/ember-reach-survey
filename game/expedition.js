@@ -574,6 +574,11 @@ function holdStation(expedition, dt) {
 
 function applyHazards(expedition, dt) {
   const { ship, ledger, sector } = expedition;
+  // Docked, the LARK sits inside the station's shields: a storm round the station costs nothing.
+  if (expedition.docked) {
+    expedition.hazardNow = null;
+    return;
+  }
   let now = null;
   const speed = shipSpeed(ship);
   for (const h of sector.hazards) {
