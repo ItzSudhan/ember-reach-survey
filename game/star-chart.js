@@ -410,6 +410,7 @@ function drawBodies(ctx, expedition, camera, time, labelled) {
   // The LARK too: a name beside it goes to its other side when that side is free.
   const lark = worldToScreen(camera, expedition.ship.x, expedition.ship.y);
   discs.push({ b: null, x: lark.x, y: lark.y, r: 24 });
+  const card = expedition.callout && expedition.mode === 'flight' ? calloutBox(true, Boolean(expedition.callout.next)) : null;
   // Every world first, then every name, so no world drawn later lands on an earlier one's name.
   const shown = [];
   for (const b of sector.bodies) {
@@ -440,12 +441,14 @@ function drawBodies(ctx, expedition, camera, time, labelled) {
     const jobHere = stellar && !b.scanned && expedition.job?.starId === b.id;
     const second = jobHere ? 190 : stellar && !b.scanned ? 112 : b.kind === 'station' ? 96 : 0;
     const bw = Math.max(nw, second);
-    // A world under a HUD column or the top bar keeps its name to itself: only a scrap would show
-    // through (an edge marker names it instead).
+    // A world under a HUD column, the top bar or the prompt along the bottom keeps its name to
+    // itself: only a scrap would show through (an edge marker names it instead).
     const nameTop = p.y + (stellar ? r + 18 : 4) - 13;
     const nameBottom = nameTop + 17 + (jobHere ? 28 : second ? 14 : 0);
     const underHud = p.x < OPEN_CHART.x0 - 6 || p.x > OPEN_CHART.x1 + 6 || p.y < OPEN_CHART.y0 - 10;
-    if (!shipHere && (underHud || p.x + r + 8 + bw < OPEN_CHART.x0 || p.x - r > OPEN_CHART.x1 || nameBottom < OPEN_CHART.y0 - 12)) {
+    // A world low on the chart, whose name would run under the prompt, has it set above instead.
+    const lift = !shipHere && !underHud && nameBottom > OPEN_CHART.y1 + 6 && p.y < OPEN_CHART.y1 + 24;
+    if (!shipHere && (underHud || p.x + r + 8 + bw < OPEN_CHART.x0 || p.x - r > OPEN_CHART.x1 || nameBottom < OPEN_CHART.y0 - 12 || (nameTop > OPEN_CHART.y1 + 4 && !lift))) {
       ctx.restore();
       continue;
     }
@@ -465,21 +468,33 @@ function drawBodies(ctx, expedition, camera, time, labelled) {
     // (Nudged back inside the open chart, so long as it still sits under the world.)
     const ux = Math.min(Math.max(p.x, OPEN_CHART.x0 + nw / 2 + 4), OPEN_CHART.x1 - nw / 2 - 4);
     const uy = [p.y + r + 15, p.y + r + 26].find((y) => !blocked(ux - nw / 2, ux + nw / 2, y));
-    const under = !shipHere && !flip && !second && inOpen && crowded && Math.abs(ux - p.x) < nw / 2 - 6 && uy !== undefined;
-    // A moon with nowhere clear to put its name goes unnamed (a pointer names it) rather than lay it
-    // across its planet.
-    if (b.kind === 'moon' && crowded && !flip && !under && !shipHere) {
+    const liftX = Math.min(Math.max(p.x, OPEN_CHART.x0 + bw / 2 + 4), OPEN_CHART.x1 - bw / 2 - 4);
+    const liftY = p.y - r - 8 - tall;
+    if (lift && blocked(liftX - bw / 2, liftX + bw / 2, liftY)) {
       ctx.restore();
       continue;
     }
-    ctx.textAlign = shipHere || under ? 'center' : flip ? 'right' : 'left';
+    const under = !lift && !shipHere && !flip && !second && inOpen && crowded && Math.abs(ux - p.x) < nw / 2 - 6 && uy !== undefined;
+    // A moon with nowhere clear to put its name goes unnamed (a pointer names it) rather than lay it
+    // across its planet.
+    if (b.kind === 'moon' && crowded && !flip && !under && !lift && !shipHere) {
+      ctx.restore();
+      continue;
+    }
+    const centred = shipHere || under || lift;
+    ctx.textAlign = centred ? 'center' : flip ? 'right' : 'left';
     ctx.shadowColor = 'rgba(0,0,0,0.9)';
     ctx.shadowBlur = 4;
-    const lx = under ? ux : shipHere ? p.x : flip ? p.x - r - 8 : p.x + r + 8;
-    const ly = under ? uy : p.y + (stellar ? r + 18 : shipHere ? r + 30 : 4);
+    const lx = lift ? liftX : under ? ux : shipHere ? p.x : flip ? p.x - r - 8 : p.x + r + 8;
+    const ly = lift ? liftY : under ? uy : p.y + (stellar ? r + 18 : shipHere ? r + 30 : 4);
+    const x0 = centred ? lx - bw / 2 : flip ? lx - bw : lx;
+    // Nor does a name half hidden under the discovery callout show its scraps around the card.
+    if (card && !shipHere && x0 < card.x + card.w + 4 && x0 + bw > card.x - 4 && ly - 13 < card.y + card.h + 4 && ly + tall > card.y - 4) {
+      ctx.restore();
+      continue;
+    }
     ctx.fillText(b.name, lx, ly);
     namedIds.add(b.id);
-    const x0 = shipHere || under ? lx - bw / 2 : flip ? lx - bw : lx;
     // (A name set under its world gets a wider berth: a label beside it would read as one phrase.)
     const pad = under ? 14 : 0;
     nameBlocks.push({ x0: x0 - pad, y0: ly - 13, x1: x0 + bw + pad, y1: ly + (jobHere ? 32 : second ? 18 : 4) });
@@ -1106,11 +1121,13 @@ function placeEdgeMarkers(ctx, expedition, camera) {
   const cy = (OPEN_CHART.y0 + OPEN_CHART.y1) / 2;
   // Off the open chart (a body peeking out from under a card still counts as on it).
   const off = (p) => p.x < OPEN_CHART.x0 - 30 || p.x > OPEN_CHART.x1 + 30 || p.y < OPEN_CHART.y0 - 30 || p.y > OPEN_CHART.y1 + 30;
+  // The open job's star always gets its chevron first, however far: the job sends you there.
+  const jobId = expedition.job?.starId;
   const stars = sector.bodies
     .filter((b) => b.kind === 'star' || b.kind === 'pulsar' || (b.kind === 'station' && b.charted))
     .map((b) => ({ b, p: worldToScreen(camera, b.x, b.y), d: Math.hypot(b.x - ship.x, b.y - ship.y) }))
-    .filter(({ p, d }) => d < reach && off(p))
-    .sort((a, b) => a.d - b.d)
+    .filter(({ b, p, d }) => (d < reach || b.id === jobId) && off(p))
+    .sort((a, b) => (b.b.id === jobId) - (a.b.id === jobId) || a.d - b.d)
     .slice(0, 6)
     .map(({ b, p, d }) => {
       const job = expedition.job?.starId === b.id;
@@ -1138,26 +1155,32 @@ function placeEdgeMarkers(ctx, expedition, camera) {
     // Where the line from the chart's middle to the body leaves the open chart.
     const dx = p.x - cx;
     const dy = p.y - cy;
-    const t = Math.min(
+    const edgeT = Math.min(
       dx > 0 ? (OPEN_CHART.x1 - 18 - cx) / dx : dx < 0 ? (OPEN_CHART.x0 + 18 - cx) / dx : Infinity,
       dy > 0 ? (OPEN_CHART.y1 - 18 - cy) / dy : dy < 0 ? (OPEN_CHART.y0 + 18 - cy) / dy : Infinity,
     );
-    const x = cx + dx * t;
-    const y = cy + dy * t;
     const a = Math.atan2(dy, dx);
-    // Name and distance sit on the inner side of the chevron; skip one that would cover another.
     ctx.font = font(11, { bold: true });
     const w = ctx.measureText(label).width + 8;
-    const tx = x - Math.cos(a) * 18;
-    const ty = y - Math.sin(a) * 18 + 4;
-    const box = { x0: dx > 0 ? tx - w + 4 : tx - 4, y0: ty - 11, x1: (dx > 0 ? tx - w + 4 : tx - 4) + w, y1: ty + 4 };
-    // Markers come last and give way to every label already on the chart.
-    const crowded = edgeMarkers.some((m) => Math.hypot(m.x - x, m.y - y) < 34 || (box.x0 < m.box.x1 && box.x1 > m.box.x0 && box.y0 < m.box.y1 && box.y1 > m.box.y0));
     // Up to four stars and stations; an echo may take a fifth place.
-    const span = [Math.min(box.x0, x - 12), Math.min(box.y0, y - 10), Math.max(box.x1, x + 12), Math.max(box.y1, y + 10)];
-    if (crowded || edgeMarkers.length >= (body ? 4 : 5) || overlapsBlock(...span) || coversName(...span)) continue;
-    labelBlocks.push(box);
-    edgeMarkers.push({ x, y, body: body ?? null, point: point ?? null, box, a, label, color, tx, ty, w, right: dx > 0 });
+    if (edgeMarkers.length >= (body ? 4 : 5)) continue;
+    // The job's chevron, if something sits on the edge, steps in along its bearing until clear.
+    const steps = body && body.id === jobId ? [1, 0.9, 0.8, 0.7, 0.6] : [1];
+    for (const k of steps) {
+      const x = cx + dx * edgeT * k;
+      const y = cy + dy * edgeT * k;
+      // Name and distance sit on the inner side of the chevron; skip one that would cover another.
+      const tx = x - Math.cos(a) * 18;
+      const ty = y - Math.sin(a) * 18 + 4;
+      const box = { x0: dx > 0 ? tx - w + 4 : tx - 4, y0: ty - 11, x1: (dx > 0 ? tx - w + 4 : tx - 4) + w, y1: ty + 4 };
+      // Markers come last and give way to every label already on the chart.
+      const crowded = edgeMarkers.some((m) => Math.hypot(m.x - x, m.y - y) < 34 || (box.x0 < m.box.x1 && box.x1 > m.box.x0 && box.y0 < m.box.y1 && box.y1 > m.box.y0));
+      const span = [Math.min(box.x0, x - 12), Math.min(box.y0, y - 10), Math.max(box.x1, x + 12), Math.max(box.y1, y + 10)];
+      if (crowded || overlapsBlock(...span) || coversName(...span)) continue;
+      labelBlocks.push(box);
+      edgeMarkers.push({ x, y, body: body ?? null, point: point ?? null, box, a, label, color, tx, ty, w, right: dx > 0 });
+      break;
+    }
   }
   ctx.restore();
 }
