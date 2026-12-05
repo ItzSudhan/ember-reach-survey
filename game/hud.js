@@ -1,7 +1,8 @@
 // The flight HUD, laid out as instrument cards round the chart: the resource bar (fuel, hull,
 // day, credits, discoveries, wonders), the captain's log, the fuel ledger with the price of
 // the way home, the route planner's BURN and DRIFT prices, the scan readout, the sector
-// minimap, the context prompt, the discovery callout and the controls strip.
+// minimap, the context prompt, the discovery callout (with what the find changes for the next
+// move) and the controls strip.
 import { calloutBox } from './star-chart.js';
 import { drawSectorPlate } from './sector-plate.js';
 import { worldToScreen, VIEW_W, VIEW_H } from './chart-camera.js';

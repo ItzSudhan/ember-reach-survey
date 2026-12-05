@@ -1,5 +1,5 @@
 // The whole-sector plate: the entire Reach drawn small into a rectangle, with the four survey
-// regions, the Veil, hazards, charted bodies by survey state, unanswered echoes, the route
+// regions, the Veil (chevroned once the Lens opens it), hazards, charted bodies by survey state, unanswered echoes, the route
 // flown so far and the ship. The minimap, the chart overlay (M) and the results screen all
 // draw it; plateToWorld and worldToPlate turn clicks and hovers on it into chart points.
 import { hexAlpha } from './planet-painter.js';

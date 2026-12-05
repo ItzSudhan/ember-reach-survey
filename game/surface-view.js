@@ -1,7 +1,7 @@
 // The landing view: a world's ground seen from above, hill-shaded from its own height field
 // in the planet's colours (seas on ocean worlds), the lander on its pad, the rover with its
-// tracks, the three rover sites with their beacons, and the rover card with battery and the
-// cost of reaching each site.
+// tracks, the three rover sites with their beacons, the rover card with battery and the
+// cost of reaching each site, and the landfall cartouche naming the world in large letters.
 import { INK, font, drawPanel, drawGauge } from './palette.js';
 import { groundHeight, SURFACE_W, SURFACE_H } from './planet-surface.js';
 import { RARITY, discoveryById } from './discovery-table.js';

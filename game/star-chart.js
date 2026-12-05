@@ -1,5 +1,6 @@
 // The star chart: the flight view of the sector drawn as an atlas plate. Paper and graticule,
-// the four survey regions, the Veil nebula, ion storms and debris, orbits, every charted
+// the four survey regions, the Veil nebula (with a lane of chevrons once the Lens opens it),
+// ion storms and debris, orbits, every charted
 // body with its name and survey mark, the BURN and DRIFT range rings, the priced route line,
 // scan pulses, echo wedges, the drift trail, the LARK and chevrons for what lies past the frame.
 // Every label keeps clear of the others and of the world names. The camera lives in
